@@ -56,6 +56,14 @@ function girisEkrani(hata = '', cikis = false) {
 }
 
 // ---- veri ----
+// 28.11: mesaj paneli açık ve sayfa görünürken Animasal'ın okunmamış mesajları okundu sayılır (Pipeline'da "post prod gördü")
+async function okunduBildir() {
+  if (d.mpKapali || document.visibilityState !== 'visible' || d.okunduSql === false) return
+  if (!(d.proje?.mesajlar || []).some((m) => m.taraf === 'animasal' && 'okundu' in m && !m.okundu)) return
+  const r = await sb.rpc('musteri_okundu', { p_pid: d.pid })
+  if (r.error && /musteri_okundu|function|PGRST202/i.test(r.error.message + (r.error.code || ''))) d.okunduSql = false
+  else if (!r.error) for (const m of d.proje.mesajlar) if (m.taraf === 'animasal' && !m.okundu) m.okundu = new Date().toISOString()
+}
 async function yukle({ arka = false } = {}) {
   const r = await sb.rpc('musteri_proje', { p_pid: d.pid })
   if (r.error) return tost('Yüklenemedi: ' + r.error.message)
@@ -81,6 +89,7 @@ async function yukle({ arka = false } = {}) {
   const yeniAnimasal = (d.proje.mesajlar || []).filter((m) => m.taraf === 'animasal' && m.id > d.sonMesaj)
   if (eski && yeniAnimasal.length) { ding(); if (d.mpKapali) d.okunmamis = (d.okunmamis || 0) + yeniAnimasal.length }
   d.sonMesaj = Math.max(0, ...(d.proje.mesajlar || []).map((m) => m.id))
+  okunduBildir()
   // 30 sn'lik yenilemede açık bir seçim listesi (proje) kapanmasın: çizim bir sonraki yenilemeye kalır
   const a = document.activeElement
   if (arka && a && a.tagName === 'SELECT' && $('#kok').contains(a)) return
@@ -322,7 +331,7 @@ function ciz() {
     </aside></div>
   </main>
   <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
-    <div class="mp-govde" id="mpGovde">${(P.mesajlar || []).map((m) => `<div class="balon ${m.taraf === 'animasal' ? 'biz' : 'siz'}">${m.plan ? `<span class="plan-et">${esc(m.plan)}</span>` : ''}<span>${esc(m.metin)}</span><small>${esc(m.ad)} · ${tarih(m.zaman)}</small></div>`).join('')}</div>
+    <div class="mp-govde" id="mpGovde">${(P.mesajlar || []).map((m) => `<div class="balon ${m.taraf === 'animasal' ? 'biz' : 'siz'}">${m.plan ? `<span class="plan-et">${esc(m.plan)}</span>` : ''}<span>${esc(m.metin)}</span><small>${esc(m.ad)} · ${tarih(m.zaman)}${m.taraf === 'animasal' ? '' : m.okundu ? ' · ✓✓ Görüldü ' + tarih(m.okundu) : ' · ✓ Gönderildi'}</small></div>`).join('')}</div>
     <div class="mp-kim">Yazan: <input id="mpKim" placeholder="adınız" value="${esc(al('pp-kim') || '')}"> <span>(ortak hesapta ayırmak için)</span></div>
     <form class="mp-yaz" id="mpForm"><textarea id="mpMetin" placeholder="${d.mpPlan ? esc(d.mpPlan) + ' hakkında yazın…' : 'Mesaj yazın…'}"></textarea><button class="btn ana">Gönder</button></form></aside>`
   document.body.classList.toggle('mp-acik', !d.mpKapali)
@@ -359,7 +368,7 @@ function baglantilar() {
   $('#ara').oninput = (e) => { d.ara = e.target.value; ciz(); $('#ara').focus(); $('#ara').setSelectionRange(d.ara.length, d.ara.length) }
   $('#mpKim').onchange = (e) => { sakla('pp-kim', e.target.value.trim()); nabiz() }
   $('#mpSes').onclick = () => { d.ses = !d.ses; sakla('pp-ses', d.ses ? '1' : '0'); if (d.ses) ding(); ciz() }
-  $('#mpAcKapa').onclick = () => { d.mpKapali = !d.mpKapali; if (!d.mpKapali) d.okunmamis = 0; sakla('pp-mesaj-kapali', d.mpKapali ? '1' : '0'); ciz() }
+  $('#mpAcKapa').onclick = () => { d.mpKapali = !d.mpKapali; if (!d.mpKapali) { d.okunmamis = 0; okunduBildir() } sakla('pp-mesaj-kapali', d.mpKapali ? '1' : '0'); ciz() }
   $('#mpForm').onsubmit = async (e) => { e.preventDefault(); const v = $('#mpMetin').value.trim(); if (!v) return
     const r = await sb.rpc('musteri_mesaj', { p_pid: d.pid, p_metin: v, p_bolum: d.bolum, p_plan: d.mpPlan, p_kim: al('pp-kim') || null })
     if (r.error) return tost('Gönderilemedi: ' + r.error.message)
