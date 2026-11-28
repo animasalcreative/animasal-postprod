@@ -36,10 +36,16 @@ async function basla() {
   if (!g.data.projeler.length) return girisEkrani(`${esc(g.data.eposta)} hiçbir projeye ekli değil. Animasal'a haber verildi; eklendiğinizde bu sayfadan girebilirsiniz.`, true)
   if (!g.data.projeler.some((p) => p.id === d.pid)) d.pid = g.data.projeler[0].id
   await yukle()
-  setInterval(() => yukle({ arka: true }), 30e3)
+  // 28.11 (Supabase yükü): yenileme 3 çağrı (proje + teslimler + indirilenler); sekme arka plandayken yapılmaz,
+  // sekmeye dönülünce (son yenilemeden 15 sn geçtiyse) hemen yapılır. Gün boyu açık bırakılan sekme sunucuyu yormaz.
+  setInterval(() => { if (document.visibilityState === 'visible') yukle({ arka: true }) }, 30e3)
   nabiz()
   setInterval(nabiz, 30e3)
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nabiz() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return
+    nabiz()
+    if (Date.now() - (d.sonYukleme || 0) > 15e3) yukle({ arka: true })
+  })
 }
 // Animasal'ın Pipeline'ında "şu an sayfada" görünmek için (14.11): yalnızca sekme görünürken; hata sessiz (SQL çalıştırılmamış olabilir)
 function nabiz() {
@@ -65,6 +71,7 @@ async function okunduBildir() {
   else if (!r.error) for (const m of d.proje.mesajlar) if (m.taraf === 'animasal' && !m.okundu) m.okundu = new Date().toISOString()
 }
 async function yukle({ arka = false } = {}) {
+  d.sonYukleme = Date.now()
   const r = await sb.rpc('musteri_proje', { p_pid: d.pid })
   if (r.error) return tost('Yüklenemedi: ' + r.error.message)
   const eski = d.proje
