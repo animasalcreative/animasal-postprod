@@ -61,6 +61,12 @@ async function yukle({ arka = false } = {}) {
   if (r.error) return tost('Yüklenemedi: ' + r.error.message)
   const eski = d.proje
   d.proje = r.data
+  // 28.11: teslim linkleri Pipeline'ın teslim kayıtlarından (postprod-teslimler.sql); işlev yoksa planlardan (eski yol)
+  if (d.teslimSql !== false) {
+    const t = await sb.rpc('musteri_teslimler', { p_pid: d.pid })
+    if (t.error) { if (/musteri_teslimler|function|PGRST202/i.test(t.error.message + (t.error.code || ''))) d.teslimSql = false }
+    else d.proje.teslimKayitlari = t.data || []
+  }
   // Pipeline bölümü "teslim edildi" deyince durum = teslim yazar (teslimEdildi alanı yazılmaz)
   for (const b of d.proje.bolumler || []) b.teslimEdildi = b.durum === 'teslim' || b.teslimEdildi === true || b.teslimEdildi === 'true'
   sakla('pp-proje', d.pid)
@@ -137,6 +143,17 @@ async function istek(tur, veri = {}, plan = null) {
 }
 
 // ---- çizim ----
+// Teslim linkleri: Pipeline'ın teslim kayıtları + (eski teslimler için) planlardaki linkler; aynı link bir kez, en yeni üstte
+function teslimListesi() {
+  const tanitim = d.gorunum === 'tanitim', m = new Map()
+  for (const t of d.proje?.teslimKayitlari || []) {
+    if (t.bolum !== d.bolum || !!t.tanitim !== tanitim || m.has(t.link)) continue
+    m.set(t.link, { link: t.link, zaman: t.zaman, plan: t.plan, dosya: t.dosya, servis: t.servis, ekIs: t.ekIs })
+  }
+  for (const p of planlar()) if (p.teslimLink && !m.has(p.teslimLink)) m.set(p.teslimLink, { link: p.teslimLink, zaman: p.teslimZaman, plan: planlar().filter((x) => x.teslimLink === p.teslimLink).length })
+  return yeniUstte([...m.values()], (t) => t.zaman)
+}
+const teslimAlti = (t) => [t.ekIs ? `ek iş ${t.ekIs}` : '', t.servis ? `${t.servis} linki` : t.plan ? `${t.plan} plan` : t.dosya ? `${t.dosya} dosya` : ''].filter(Boolean).join(' · ')
 const planlar = () => (d.proje?.planlar || []).filter((p) => p.bolum === d.bolum && !!p.tanitim === (d.gorunum === 'tanitim'))
 // müşterinin bekleyen kararı (Pipeline işleyene kadar) planın görünen durumunu değiştirir
 const bekleyenKarar = (pid) => (d.proje?.istekler || []).find((i) => i.tur === 'karar' && i.plan === pid && i.durum === 'yeni')
@@ -155,8 +172,9 @@ function bildirimler() {
   const bEt = (no) => (no != null && no !== d.bolum ? `B${no} · ` : '')
   for (const m of P.mesajlar || []) if (m.taraf === 'animasal') l.push({ z: m.zaman, r: '--gon', t: `${bEt(m.bolum)}Animasal mesaj yazdı${m.plan ? ` (${planNo(m.plan)})` : ''}: “${m.metin.slice(0, 140)}”`, msj: 1 })
   const teslim = new Map()
-  for (const p of P.planlar || []) if (p.teslimLink) { const t = teslim.get(p.teslimLink) || { z: p.teslimZaman, n: 0, b: p.bolum }; t.n++; teslim.set(p.teslimLink, t) }
-  for (const t of teslim.values()) l.push({ z: t.z, r: '--gon', t: `${bEt(t.b)}Animasal teslim linki gönderdi · ${t.n} plan` })
+  for (const t of P.teslimKayitlari || []) if (!teslim.has(t.link)) teslim.set(t.link, { z: t.zaman, n: t.plan, b: t.bolum, s: t.servis })
+  for (const p of P.planlar || []) if (p.teslimLink && !(P.teslimKayitlari || []).some((t) => t.link === p.teslimLink)) { const t = teslim.get(p.teslimLink) || { z: p.teslimZaman, n: 0, b: p.bolum }; t.n++; teslim.set(p.teslimLink, t) }
+  for (const t of teslim.values()) l.push({ z: t.z, r: '--gon', t: `${bEt(t.b)}Animasal teslim linki gönderdi${t.s ? ` (${t.s})` : t.n ? ` · ${t.n} plan` : ''}` })
   for (const i of P.istekler || []) {
     const ne = `${bEt(i.bolum)}${i.plan ? planNo(i.plan) + ' · ' : ''}${ISTEK_AD[i.tur] || 'isteğiniz'}`
     const z = i.cevap?.yonetim?.zaman || i.islendi || i.zaman
@@ -231,7 +249,7 @@ function ciz() {
         <form class="linkgir" id="linkForm"><input id="linkGir" placeholder="https://we.tl/…" aria-label="WeTransfer linki"><button class="btn">Ekle</button></form>
         ${yeniUstte(bekleyenLinkler(b, d.gorunum === 'tanitim'), (l) => l.zaman).map((l) => `<div class="link ${l.durum === 'red' ? 'link-red' : 'link-bekliyor'}"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.durum === 'red' ? `okunamadı${l.not ? ': ' + esc(l.not) : ''}` : "Animasal'a iletiliyor…"}</small></div>`).join('')}
         ${yeniUstte((d.gorunum === 'tanitim' ? b.tanitimLinkleri : b.linkler) || [], (l) => l.zaman).map((l) => `<div class="link"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.dosya} dosya</small></div>`).join('')}</div>
-      <div class="kart"><h2>Animasal teslimleri</h2>${yeniUstte([...new Map(planlar().filter((p) => p.teslimLink).map((p) => [p.teslimLink, p])).values()], (p) => p.teslimZaman).map((p) => `<div class="link"><code>${esc(p.teslimLink)}</code><small>${tarih(p.teslimZaman)} · ${planlar().filter((x) => x.teslimLink === p.teslimLink).length} plan</small></div>`).join('') || '<div class="gizli-not">Henüz teslim linki yok.</div>'}</div>
+      <div class="kart"><h2>Animasal teslimleri</h2>${teslimListesi().map((t) => `<div class="link"><code>${esc(t.link)}</code><small>${tarih(t.zaman)}${teslimAlti(t) ? ' · ' + esc(teslimAlti(t)) : ''}</small></div>`).join('') || '<div class="gizli-not">Henüz teslim linki yok.</div>'}</div>
     </aside></div>
   </main>
   <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
