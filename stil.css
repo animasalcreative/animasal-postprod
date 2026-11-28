@@ -172,3 +172,13 @@ tr.secili td{background:var(--vurgu-acik)}
 .link-bekliyor{border:1px dashed var(--sira);background:var(--sira-z)}
 .link-bekliyor small{color:var(--sira);font-weight:600}
 .link-red{background:var(--rev-z)} .link-red small{color:var(--rev)}
+/* 28.11: VFX IN / VFX OUT link kutuları — numara, Aç, "indirildi" kutusu, kapalı İndirilenler */
+.vfx{font:700 10px var(--f-govde);letter-spacing:.1em;color:var(--soluk);background:var(--yuzey2);border:1px solid var(--cizgi);border-radius:5px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+.tl-ust{display:flex;gap:8px;align-items:baseline;min-width:0}
+.tl-no{font:700 11px var(--f-kod);color:var(--yazi);white-space:nowrap}
+.tl-alt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tl-alt small{flex:1 1 auto;min-width:0}
+.tl-kutu{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--soluk);cursor:pointer;white-space:nowrap}
+.btn.kucuk{padding:3px 9px;font-size:12px;text-decoration:none}
+.teslim-link.indirildi{opacity:.65}
+.ind-ackapa{border:0;background:none;color:var(--ok);font-weight:700;font-size:13px;padding:6px 0 2px;text-align:left;cursor:pointer}
