@@ -239,19 +239,23 @@ async function indirildiYap(t, deger) {
 const iki = (n) => String(n).padStart(2, '0')
 d.gorunenLinkler = {}
 // VFX IN (bölüm / tanıtım linkleri) ve VFX OUT (Animasal teslimleri) satırı: numara, Aç, "indirildi" kutusu
-function linkSatiri(t, alt) {
+// 28.11 (Aytaç): VFX OUT'ta açılmamış link "Yeni" etiketli; link ya da Aç tıklanınca etiket kalkar (bu tarayıcıda)
+const tiklananlar = () => { try { return JSON.parse(al('pp-tiklandi-' + d.pid) || '{}') } catch { return {} } }
+function tiklandi(link) { const m = tiklananlar(); if (m[link]) return; m[link] = Date.now(); sakla('pp-tiklandi-' + d.pid, JSON.stringify(m)) }
+function linkSatiri(t, alt, yeniEt) {
   d.gorunenLinkler[t.link] = t
   const ind = indirildiMi(t), kim = d.proje?.indirilenler?.[t.link]?.indiren
-  return `<div class="link teslim-link${ind ? ' indirildi' : ''}"><div class="tl-ust"><b class="tl-no">${esc(t.etiket)}</b><code>${esc(t.link)}</code></div>
+  const yeni = yeniEt && !ind && !tiklananlar()[t.link]
+  return `<div class="link teslim-link${ind ? ' indirildi' : ''}"><div class="tl-ust"><b class="tl-no">${esc(t.etiket)}</b>${yeni ? '<span class="tl-yeni">Yeni</span>' : ''}<a class="tl-link" href="${esc(t.link)}" target="_blank" rel="noopener" data-tik="${esc(t.link)}"><code>${esc(t.link)}</code></a></div>
     <div class="tl-alt"><small>${tarih(t.zaman)}${alt ? ' · ' + esc(alt) : ''}${ind && kim ? ' · işaretleyen: ' + esc(kim) : ''}</small>
-    <a class="btn kucuk" href="${esc(t.link)}" target="_blank" rel="noopener">Aç</a>
+    <a class="btn kucuk" href="${esc(t.link)}" target="_blank" rel="noopener" data-tik="${esc(t.link)}">Aç</a>
     <label class="tl-kutu"><input type="checkbox" data-indir="${esc(t.link)}" ${ind ? 'checked' : ''}> indirildi</label></div></div>`
 }
 
 // kutu: yeni (indirilmemiş) linkler üstte, indirilenler altta kapalı bölümde
-function linkKutusu(id, liste, alt, bos) {
+function linkKutusu(id, liste, alt, bos, yeniEt = false) {
   const yeni = liste.filter((t) => !indirildiMi(t)), ind = liste.filter(indirildiMi), acik = !!d.indAcik?.[id]
-  return `${liste.length ? '<div class="gizli-not">İndirdiğiniz linki işaretleyin; aşağıdaki "İndirilenler"e iner.</div>' : ''}${yeni.map((t) => linkSatiri(t, alt(t))).join('') || `<div class="gizli-not">${liste.length ? 'Yeni link yok.' : bos}</div>`}${ind.length ? `<button class="ind-ackapa" data-indac="${id}" aria-expanded="${acik}">${acik ? '▾' : '▸'} İndirilenler (${ind.length})</button>${acik ? ind.map((t) => linkSatiri(t, alt(t))).join('') : ''}` : ''}`
+  return `${liste.length ? '<div class="gizli-not">İndirdiğiniz linki işaretleyin; aşağıdaki "İndirilenler"e iner.</div>' : ''}${yeni.map((t) => linkSatiri(t, alt(t), yeniEt)).join('') || `<div class="gizli-not">${liste.length ? 'Yeni link yok.' : bos}</div>`}${ind.length ? `<button class="ind-ackapa" data-indac="${id}" aria-expanded="${acik}">${acik ? '▾' : '▸'} İndirilenler (${ind.length})</button>${acik ? ind.map((t) => linkSatiri(t, alt(t))).join('') : ''}` : ''}`
 }
 
 function ciz() {
@@ -313,7 +317,7 @@ function ciz() {
           return linkKutusu('in', pl.reverse().map((l) => ({ ...l, etiket: '#' + iki(l.n) })), (l) => `${l.dosya} dosya`, '')
         })()}</div>
       ${(() => {
-        return `<div class="kart"><h2>Animasal teslimleri <small class="vfx">VFX OUT</small></h2>${linkKutusu('out', teslimListesi(), teslimAlti, 'Henüz teslim linki yok.')}</div>`
+        return `<div class="kart"><h2>Animasal teslimleri <small class="vfx">VFX OUT</small></h2>${linkKutusu('out', teslimListesi(), teslimAlti, 'Henüz teslim linki yok.', true)}</div>`
       })()}
     </aside></div>
   </main>
@@ -391,6 +395,7 @@ function baglantilar() {
   if ($('#topRev')) $('#topRev').onclick = () => topluKarar('rev')
   if ($('#topEks')) $('#topEks').onclick = () => topluKarar('eks')
   if ($('#okAcKapa')) $('#okAcKapa').onclick = () => { d.okAcik = !d.okAcik; ciz() }
+  document.querySelectorAll('[data-tik]').forEach((x) => x.addEventListener('click', () => { tiklandi(x.dataset.tik); setTimeout(ciz, 50) }))
   document.querySelectorAll('[data-indac]').forEach((x) => (x.onclick = () => { d.indAcik = { ...(d.indAcik || {}), [x.dataset.indac]: !d.indAcik?.[x.dataset.indac] }; ciz() }))
   document.querySelectorAll('[data-indir]').forEach((x) => (x.onchange = () => { const t = d.gorunenLinkler[x.dataset.indir]; if (t) indirildiYap(t, x.checked) }))
   document.querySelectorAll('[data-gericek]').forEach((x) => (x.onclick = async () => {
