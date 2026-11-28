@@ -12,6 +12,50 @@ const tarih = (t) => (t ? new Date(t).toLocaleString('tr-TR', { weekday: 'short'
 const sb = supabase.createClient(window.AP_AYAR.url, window.AP_AYAR.anahtar, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'pp-oturum' } })
 const d = { giris: null, proje: null, pid: al('pp-proje'), bolum: null, gorunum: 'plan', suzgec: null, ara: '', mpKapali: al('pp-mesaj-kapali') === '1', mpPlan: null, sonMesaj: 0, ses: al('pp-ses') !== '0', secili: new Set(), okAcik: false }
 
+// ---- telefon bildirimi (web push, 28.11): Animasal mesaj yazınca ve teslim linki gönderince ----
+// iPhone'da yalnızca ana ekrana eklenmiş sayfada (iOS 16.4+). Abonelik: musteri_push_abone (app/supabase/postprod-bildirim.sql)
+const iosMu = /iPhone|iPad|iPod/.test(navigator.userAgent)
+const anaEkrandaMi = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
+const pushDestekli = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!window.AP_AYAR?.vapid
+d.push = 'bilinmiyor' // yok | anaekran | kapali | reddedildi | acik
+function b64Uint8(b64) {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'))
+  return Uint8Array.from(s, (c) => c.charCodeAt(0))
+}
+async function pushHazirla() {
+  if (!pushDestekli()) { d.push = iosMu && !anaEkrandaMi() ? 'anaekran' : 'yok'; return }
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js')
+    const sub = await reg.pushManager.getSubscription()
+    d.push = Notification.permission === 'denied' ? 'reddedildi' : sub ? 'acik' : 'kapali'
+    if (sub) { const j = sub.toJSON(); sb.rpc('musteri_push_abone', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_cihaz: navigator.userAgent }).then(() => {}, () => {}) }
+  } catch { d.push = 'yok' }
+}
+async function pushDugme() {
+  if (d.push === 'acik') {
+    if (!confirm('Bu cihazda bildirimler açık. Deneme bildirimi gönderilsin mi? (İptal: bildirimleri kapat)')) {
+      try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && (await reg.pushManager.getSubscription()); if (sub) { await sb.rpc('musteri_push_iptal', { p_endpoint: sub.endpoint }); await sub.unsubscribe() } } catch {}
+      d.push = 'kapali'; ciz(); return tost('Bu cihazda bildirimler kapandı')
+    }
+    const r = await sb.rpc('musteri_push_dene'); return tost(r.error ? 'Olmadı: ' + r.error.message : 'Deneme bildirimi gönderildi')
+  }
+  if (d.push === 'anaekran') return tost("iPhone'da bildirim için: Safari'de Paylaş → Ana Ekrana Ekle, sonra ana ekrandaki Animasal PP'den açıp buraya bas.")
+  if (d.push === 'reddedildi') return tost('Bildirim izni kapalı. iPhone: Ayarlar → Bildirimler → Animasal PP; bilgisayarda tarayıcının site ayarları.')
+  if (!pushDestekli()) return tost('Bu tarayıcı bildirimi desteklemiyor.')
+  const izin = await Notification.requestPermission()
+  if (izin !== 'granted') { d.push = izin === 'denied' ? 'reddedildi' : 'kapali'; ciz(); return tost('Bildirim izni verilmedi.') }
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js')
+    await navigator.serviceWorker.ready
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Uint8(window.AP_AYAR.vapid) }))
+    const j = sub.toJSON()
+    const r = await sb.rpc('musteri_push_abone', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_cihaz: navigator.userAgent })
+    if (r.error) return tost('Kaydedilemedi: ' + r.error.message)
+    d.push = 'acik'; ciz(); tost('Bildirimler açık: Animasal mesaj yazınca ve teslim linki gönderince haber gelecek')
+    sb.rpc('musteri_push_dene').then(() => {}, () => {})
+  } catch (e) { tost('Bildirimler açılamadı: ' + e.message) }
+}
+
 // 28.11 (Aytaç): linkler en yeni üstte (zamanı olmayan en altta)
 function yeniUstte(l, z) { return [...l].sort((a, b) => (Date.parse(z(b)) || 0) - (Date.parse(z(a)) || 0)) }
 function tost(m) { const t = document.createElement('div'); t.className = 'tost'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3500) }
@@ -35,6 +79,7 @@ async function basla() {
   d.giris = g.data
   if (!g.data.projeler.length) return girisEkrani(`${esc(g.data.eposta)} hiçbir projeye ekli değil. Animasal'a haber verildi; eklendiğinizde bu sayfadan girebilirsiniz.`, true)
   if (!g.data.projeler.some((p) => p.id === d.pid)) d.pid = g.data.projeler[0].id
+  await pushHazirla()
   await yukle()
   // 28.11 (Supabase yükü): yenileme 3 çağrı (proje + teslimler + indirilenler); sekme arka plandayken yapılmaz,
   // sekmeye dönülünce (son yenilemeden 15 sn geçtiyse) hemen yapılır. Gün boyu açık bırakılan sekme sunucuyu yormaz.
@@ -302,7 +347,7 @@ function ciz() {
   $('#kok').innerHTML = `
   <header class="ust"><div class="dis"><img class="logo" alt="Animasal" src="logo.png"><div class="marka">Animasal <small>Post prod paneli</small></div>
     <div class="proje"><select id="proje" aria-label="Proje">${d.giris.projeler.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${esc(p.ad)}</option>`).join('')}</select>
-    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="cikis">Çıkış</button></div></div></header>
+    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="cikis">Çıkış</button></div></div></header>
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
@@ -372,6 +417,7 @@ function pencere(html) { const k = document.createElement('div'); k.className = 
 function baglantilar() {
   $('#proje').onchange = (e) => { d.pid = e.target.value; d.bolum = null; yukle(); nabiz() }
   $('#cikis').onclick = async () => { await sb.auth.signOut(); location.reload() }
+  if ($('#ppPush')) $('#ppPush').onclick = () => pushDugme()
   $('#ara').oninput = (e) => { d.ara = e.target.value; ciz(); $('#ara').focus(); $('#ara').setSelectionRange(d.ara.length, d.ara.length) }
   $('#mpKim').onchange = (e) => { sakla('pp-kim', e.target.value.trim()); nabiz() }
   $('#mpSes').onclick = () => { d.ses = !d.ses; sakla('pp-ses', d.ses ? '1' : '0'); if (d.ses) ding(); ciz() }
