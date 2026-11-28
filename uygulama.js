@@ -12,6 +12,8 @@ const tarih = (t) => (t ? new Date(t).toLocaleString('tr-TR', { weekday: 'short'
 const sb = supabase.createClient(window.AP_AYAR.url, window.AP_AYAR.anahtar, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'pp-oturum' } })
 const d = { giris: null, proje: null, pid: al('pp-proje'), bolum: null, gorunum: 'plan', suzgec: null, ara: '', mpKapali: al('pp-mesaj-kapali') === '1', mpPlan: null, sonMesaj: 0, ses: al('pp-ses') !== '0', secili: new Set(), okAcik: false }
 
+// 28.11 (Aytaç): linkler en yeni üstte (zamanı olmayan en altta)
+function yeniUstte(l, z) { return [...l].sort((a, b) => (Date.parse(z(b)) || 0) - (Date.parse(z(a)) || 0)) }
 function tost(m) { const t = document.createElement('div'); t.className = 'tost'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3500) }
 let ac = null
 function ding() {
@@ -227,9 +229,9 @@ function ciz() {
       <div class="kart"><h2>Ortak kararlar</h2>${ortak.length ? ortak.map((i) => `<div class="istek"><b>${i.durum === 'ortak' ? "Animasal'ın cevabı bekleniyor" : 'Animasal karşı öneri yaptı'}</b><div>${esc(i.tur === 'acil' ? 'Acil isteği' : 'Teslim tarihi: ' + tarih(i.veri?.tarih))}</div>${i.durum === 'karsi' ? `<div>${esc(i.cevap?.metin || '')}</div><div class="satir"><button class="btn" data-ik="0" data-id="${i.id}">Kabul etmiyorum</button><button class="btn ana" data-ik="1" data-id="${i.id}">Kabul et</button></div>` : ''}</div>`).join('') : `<div class="gizli-not">Acil sınırı (${P.ayar.acilSinir}) üstü ve erken teslim tarihi Animasal'la birlikte kararlaştırılır.</div>`}</div>
       <div class="kart"><h2>${d.gorunum === 'tanitim' ? 'Tanıtım linkleri' : 'Plate linkleri'}</h2><div class="gizli-not">WeTransfer linkini yapıştırın; planlar Animasal'da kendiliğinden oluşur.</div>
         <form class="linkgir" id="linkForm"><input id="linkGir" placeholder="https://we.tl/…" aria-label="WeTransfer linki"><button class="btn">Ekle</button></form>
-        ${bekleyenLinkler(b, d.gorunum === 'tanitim').map((l) => `<div class="link ${l.durum === 'red' ? 'link-red' : 'link-bekliyor'}"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.durum === 'red' ? `okunamadı${l.not ? ': ' + esc(l.not) : ''}` : "Animasal'a iletiliyor…"}</small></div>`).join('')}
-        ${((d.gorunum === 'tanitim' ? b.tanitimLinkleri : b.linkler) || []).map((l) => `<div class="link"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.dosya} dosya</small></div>`).join('')}</div>
-      <div class="kart"><h2>Animasal teslimleri</h2>${[...new Map(planlar().filter((p) => p.teslimLink).map((p) => [p.teslimLink, p])).values()].map((p) => `<div class="link"><code>${esc(p.teslimLink)}</code><small>${tarih(p.teslimZaman)} · ${planlar().filter((x) => x.teslimLink === p.teslimLink).length} plan</small></div>`).join('') || '<div class="gizli-not">Henüz teslim linki yok.</div>'}</div>
+        ${yeniUstte(bekleyenLinkler(b, d.gorunum === 'tanitim'), (l) => l.zaman).map((l) => `<div class="link ${l.durum === 'red' ? 'link-red' : 'link-bekliyor'}"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.durum === 'red' ? `okunamadı${l.not ? ': ' + esc(l.not) : ''}` : "Animasal'a iletiliyor…"}</small></div>`).join('')}
+        ${yeniUstte((d.gorunum === 'tanitim' ? b.tanitimLinkleri : b.linkler) || [], (l) => l.zaman).map((l) => `<div class="link"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.dosya} dosya</small></div>`).join('')}</div>
+      <div class="kart"><h2>Animasal teslimleri</h2>${yeniUstte([...new Map(planlar().filter((p) => p.teslimLink).map((p) => [p.teslimLink, p])).values()], (p) => p.teslimZaman).map((p) => `<div class="link"><code>${esc(p.teslimLink)}</code><small>${tarih(p.teslimZaman)} · ${planlar().filter((x) => x.teslimLink === p.teslimLink).length} plan</small></div>`).join('') || '<div class="gizli-not">Henüz teslim linki yok.</div>'}</div>
     </aside></div>
   </main>
   <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
