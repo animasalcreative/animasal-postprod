@@ -182,6 +182,8 @@ tr.secili td{background:var(--vurgu-acik)}
 .btn.kucuk{padding:3px 9px;font-size:12px;text-decoration:none}
 .teslim-link.indirildi{opacity:.65}
 .ind-ackapa{border:0;background:none;color:var(--ok);font-weight:700;font-size:13px;padding:6px 0 2px;text-align:left;cursor:pointer}
-.tl-yeni{font:700 10px var(--f-govde);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--rev);border-radius:5px;padding:2px 6px;white-space:nowrap}
+.tl-yeni{font:700 10px var(--f-govde);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--ok);border-radius:5px;padding:2px 6px;white-space:nowrap}
 .tl-link{min-width:0;text-decoration:none}
 .tl-link:hover code{text-decoration:underline}
+.teslim-link.yeni{background:var(--ok-z);box-shadow:inset 0 0 0 1px var(--ok)}
+.teslim-link.yeni code{color:var(--ok);font-weight:700}

@@ -246,7 +246,7 @@ function linkSatiri(t, alt, yeniEt) {
   d.gorunenLinkler[t.link] = t
   const ind = indirildiMi(t), kim = d.proje?.indirilenler?.[t.link]?.indiren
   const yeni = yeniEt && !ind && !tiklananlar()[t.link]
-  return `<div class="link teslim-link${ind ? ' indirildi' : ''}"><div class="tl-ust"><b class="tl-no">${esc(t.etiket)}</b>${yeni ? '<span class="tl-yeni">Yeni</span>' : ''}<a class="tl-link" href="${esc(t.link)}" target="_blank" rel="noopener" data-tik="${esc(t.link)}"><code>${esc(t.link)}</code></a></div>
+  return `<div class="link teslim-link${ind ? ' indirildi' : ''}${yeni ? ' yeni' : ''}"><div class="tl-ust"><b class="tl-no">${esc(t.etiket)}</b>${yeni ? '<span class="tl-yeni">Yeni</span>' : ''}<a class="tl-link" href="${esc(t.link)}" target="_blank" rel="noopener" data-tik="${esc(t.link)}"><code>${esc(t.link)}</code></a></div>
     <div class="tl-alt"><small>${tarih(t.zaman)}${alt ? ' · ' + esc(alt) : ''}${ind && kim ? ' · işaretleyen: ' + esc(kim) : ''}</small>
     <a class="btn kucuk" href="${esc(t.link)}" target="_blank" rel="noopener" data-tik="${esc(t.link)}">Aç</a>
     <label class="tl-kutu"><input type="checkbox" data-indir="${esc(t.link)}" ${ind ? 'checked' : ''}> indirildi</label></div></div>`
