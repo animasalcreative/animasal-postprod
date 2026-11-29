@@ -187,3 +187,25 @@ tr.secili td{background:var(--vurgu-acik)}
 .tl-link:hover code{text-decoration:underline}
 .teslim-link.yeni{background:var(--ok-z);box-shadow:inset 0 0 0 1px var(--ok)}
 .teslim-link.yeni code{color:var(--ok);font-weight:700}
+
+/* 29.11 render önizlemesi (izleyici.js) */
+.izle-btn{display:inline-block;margin:0 8px 0 0;padding:2px 8px;border-radius:6px;border:1px solid var(--cizgi);background:var(--yuzey2);color:var(--yazi);font:600 12px inherit;cursor:pointer;vertical-align:middle}
+.izle-btn:hover{border-color:var(--ok)}
+.izle-perde{z-index:40}
+.izle-kutu{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:12px;width:min(1180px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;gap:8px;padding:12px;overflow:auto}
+.izle-ust{display:flex;gap:10px;align-items:center}.izle-ust b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.izle-sec{display:flex;gap:4px}
+.izle-sahne{position:relative;background:#000;border-radius:8px;aspect-ratio:16/9;max-height:62vh;width:100%}
+.izle-sahne video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.izle-sahne canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.izle-yuk{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font-size:14px;padding:16px;text-align:center}
+.izle-yuk[hidden]{display:none}
+.izle-kontrol,.izle-cizim{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.izle-cubuk{flex:1;min-width:160px}
+.mono{font-family:Consolas,Menlo,monospace}
+.izle-tc{font-weight:700}
+.izle-renk{width:20px;height:20px;border-radius:50%;border:2px solid var(--cizgi);cursor:pointer}
+.izle-renk[aria-pressed="true"]{outline:2px solid var(--yazi);outline-offset:1px}
+.izle-not textarea{width:100%;min-height:56px;background:var(--yuzey2);border:1px solid var(--cizgi);color:var(--yazi);border-radius:8px;padding:8px 10px;font:inherit;box-sizing:border-box}
+.izle-dug{display:flex;gap:8px;margin:6px 0 4px}
+@media (max-width:640px){.izle-kutu{padding:8px}.izle-sahne{max-height:40vh}}

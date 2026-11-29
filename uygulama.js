@@ -133,6 +133,12 @@ async function yukle({ arka = false } = {}) {
     if (t.error) { if (/musteri_indirilenler|function|PGRST202/i.test(t.error.message + (t.error.code || ''))) d.indirSql = false }
     else d.proje.indirilenler = t.data || {}
   }
+  // 29.11: render önizlemeleri (postprod-onizleme.sql); işlev yoksa düğme çıkmaz
+  if (d.onizSql !== false) {
+    const t = await sb.rpc('musteri_onizlemeler', { p_pid: d.pid })
+    if (t.error) { if (/musteri_onizlemeler|function|PGRST202/i.test(t.error.message + (t.error.code || ''))) d.onizSql = false; d.onizlemeler = new Map() }
+    else d.onizlemeler = new Map((t.data || []).map((x) => [x.plan, x]))
+  }
   // Pipeline bölümü "teslim edildi" deyince durum = teslim yazar (teslimEdildi alanı yazılmaz)
   for (const b of d.proje.bolumler || []) b.teslimEdildi = b.durum === 'teslim' || b.teslimEdildi === true || b.teslimEdildi === 'true'
   sakla('pp-proje', d.pid)
@@ -336,7 +342,7 @@ function ciz() {
   const gorSec = gor.filter(secilebilir)
   const satir = (p) => { const s = gorunenDurum(p), [ad, sinif] = DURUM[s] || DURUM.cal, karar = ['gon', 'rev', 'eks'].includes(s)
     return `<tr class="${p.acil ? 'acil' : ''}${d.secili.has(p.id) ? ' secili' : ''}"><td class="sec">${secilebilir(p) ? `<input type="checkbox" data-sec="${p.id}" ${d.secili.has(p.id) ? 'checked' : ''} aria-label="${esc(String(p.no).split(' ')[0])} planını seç">` : ''}</td><td class="no">${esc(String(p.no).split(' ')[0])}</td>
-          <td class="acik">${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
+          <td class="acik">${d.onizlemeler?.get(p.id) ? `<button class="izle-btn" data-izle="${p.id}" title="Render önizlemesini izle; kareye çizip not bırakarak revize isteyebilirsiniz">▶ İzle</button>` : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
           <td><span class="durum ${sinif}">${ad}</span>${s === 'ipt' ? '<small class="gizli-not">onaylandı sayılır</small>' : ''}</td>${P.ayar.tahminAcik ? `<td class="tt">${p.tahmin ? tarih(p.tahmin) + '<small>tahmini</small>' : '<small>—</small>'}</td>` : ''}
           <td>${['ipt', 'ok'].includes(s) ? '' : `<button class="acilbtn" data-acil="${p.id}" aria-pressed="${p.acil}">ACİL</button>`}</td>
           <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${esc(String(p.no).split(' ')[0])}">Bu plan hakkında yaz</button></td></tr>` }
@@ -414,7 +420,26 @@ async function topluKarar(karar) {
 }
 
 function pencere(html) { const k = document.createElement('div'); k.className = 'perde'; k.innerHTML = `<div class="pencere">${html}</div>`; k.onclick = (e) => { if (e.target === k) k.remove() }; document.body.appendChild(k); return k }
+// 29.11 render önizlemesi: kısa süreli imzalı link (yalnızca bu projenin post prod hesabı) → izleyici.js
+async function izleAc(pid) {
+  const o = d.onizlemeler?.get(pid), p = planlar().find((x) => x.id === pid)
+  if (!o || !p) return
+  const dosyalar = []
+  for (const f of o.dosyalar || []) {
+    const r = await sb.storage.from('onizleme').createSignedUrl(f.yol, 3600)
+    if (r.error) return tost('Önizleme açılamadı: ' + r.error.message)
+    dosyalar.push({ ...f, url: r.data.signedUrl })
+  }
+  const s = gorunenDurum(p)
+  window.ppIzle({
+    baslik: `${String(p.no).split(' ')[0]} · ${p.aciklama || ''}`,
+    dosyalar,
+    onRevize: async (not, isaret) => { const r = await istek('karar', { karar: 'rev', not, isaret }, pid); if (r) tost('Revize gönderildi (kare ' + isaret.kare + ')'); return !!r },
+    onOnay: ['gon', 'rev', 'eks'].includes(s) ? async () => { const r = await istek('karar', { karar: 'ok' }, pid); if (r) tost('Onaylandı'); return !!r } : null
+  })
+}
 function baglantilar() {
+  document.querySelectorAll('[data-izle]').forEach((x) => { x.onclick = () => izleAc(x.dataset.izle) })
   $('#proje').onchange = (e) => { d.pid = e.target.value; d.bolum = null; yukle(); nabiz() }
   $('#cikis').onclick = async () => { await sb.auth.signOut(); location.reload() }
   if ($('#ppPush')) $('#ppPush').onclick = () => pushDugme()
