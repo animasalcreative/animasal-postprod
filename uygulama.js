@@ -59,15 +59,37 @@ async function pushDugme() {
 // 28.11 (Aytaç): linkler en yeni üstte (zamanı olmayan en altta)
 function yeniUstte(l, z) { return [...l].sort((a, b) => (Date.parse(z(b)) || 0) - (Date.parse(z(a)) || 0)) }
 function tost(m) { const t = document.createElement('div'); t.className = 'tost'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3500) }
-let ac = null
-function ding() {
-  if (!d.ses) return
+// 04.12 (Aytaç: "post prod'a da ses koyabilir miyiz"): olay türüne göre ayrı ses. Notalar: [frekans, başlangıç sn, süre sn, dalga, düzey]
+// mesaj: iki yumuşak nota · soru: Animasal bir plan için soru sordu, belirgin üç nota (iki kez) · teslim: yeni teslim linki, yükselen dörtlü
+const SESLER = {
+  mesaj: [[880, 0, 0.22, 'sine', 0.16], [1320, 0.09, 0.25, 'sine', 0.16]],
+  soru: [[1175, 0, 0.16, 'square', 0.07], [880, 0.18, 0.16, 'square', 0.07], [1175, 0.36, 0.24, 'square', 0.07], [1175, 0.8, 0.16, 'square', 0.07], [880, 0.98, 0.16, 'square', 0.07], [1175, 1.16, 0.3, 'square', 0.07]],
+  teslim: [[523, 0, 0.3, 'triangle', 0.22], [659, 0.12, 0.3, 'triangle', 0.22], [784, 0.24, 0.3, 'triangle', 0.22], [1047, 0.36, 0.5, 'triangle', 0.24]]
+}
+let ac = null, sonSes = 0
+function sesBaglam() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {}) } catch {} return ac }
+function ses(tur = 'mesaj', zorla = false) {
+  if (!d.ses && !zorla) return
+  if (!zorla && Date.now() - sonSes < 800) return
+  sonSes = Date.now()
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)()
-    const t = ac.currentTime
-    ;[[880, 0], [1320, 0.09]].forEach(([f, g0]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + g0); g.gain.linearRampToValueAtTime(0.12, t + g0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + g0 + 0.22); o.connect(g).connect(ac.destination); o.start(t + g0); o.stop(t + g0 + 0.25) })
+    const c = sesBaglam(); if (!c) return
+    const t = c.currentTime + 0.02
+    for (const [f, b, s, dalga, duzey] of SESLER[tur] || SESLER.mesaj) {
+      const o = c.createOscillator(), g = c.createGain(); o.type = dalga; o.frequency.value = f
+      g.gain.setValueAtTime(0, t + b); g.gain.linearRampToValueAtTime(duzey, t + b + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + b + s)
+      o.connect(g).connect(c.destination); o.start(t + b); o.stop(t + b + s + 0.02)
+    }
   } catch {}
 }
+const ding = () => ses('mesaj')
+// Tarayıcı, sayfaya bir kez dokunulmadan ses çalmaya izin vermez: ilk tıklamada ses açılır
+document.addEventListener('pointerdown', () => sesBaglam(), { once: true, capture: true })
+// Sekme arkadayken başlıkta görülmemiş olay sayısı: "(2) ⚠ Animasal soruyor · Animasal"
+const ANA_BASLIK = document.title
+let gorulmemis = 0, sonOlay = ''
+function baslikGuncelle() { document.title = gorulmemis ? `(${gorulmemis}) ${sonOlay} · ${ANA_BASLIK}` : ANA_BASLIK }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { gorulmemis = 0; baslikGuncelle() } })
 
 // ---- giriş ----
 async function basla() {
@@ -83,7 +105,9 @@ async function basla() {
   await yukle()
   // 28.11 (Supabase yükü): yenileme 3 çağrı (proje + teslimler + indirilenler); sekme arka plandayken yapılmaz,
   // sekmeye dönülünce (son yenilemeden 15 sn geçtiyse) hemen yapılır. Gün boyu açık bırakılan sekme sunucuyu yormaz.
+  // 04.12: ses açıksa arka plandaki sekme de 2 dakikada bir bakar (soru / mesaj / teslim linki gelince ses çalsın); ses kapalıysa eskisi gibi bakmaz
   setInterval(() => { if (document.visibilityState === 'visible') yukle({ arka: true }) }, 30e3)
+  setInterval(() => { if (document.visibilityState !== 'visible' && d.ses && Date.now() - (d.sonYukleme || 0) > 110e3) yukle({ arka: true }) }, 120e3)
   nabiz()
   setInterval(nabiz, 30e3)
   document.addEventListener('visibilitychange', () => {
@@ -145,7 +169,17 @@ async function yukle({ arka = false } = {}) {
   const acik = (d.proje.bolumler || []).filter((b) => !b.teslimEdildi)
   if (d.bolum == null || !d.proje.bolumler.some((b) => b.no === d.bolum)) d.bolum = (acik[acik.length - 1] || d.proje.bolumler[d.proje.bolumler.length - 1] || {}).no ?? null
   const yeniAnimasal = (d.proje.mesajlar || []).filter((m) => m.taraf === 'animasal' && m.id > d.sonMesaj)
-  if (eski && yeniAnimasal.length) { ding(); if (d.mpKapali) d.okunmamis = (d.okunmamis || 0) + yeniAnimasal.length }
+  const ayniProje = eski && d.olayPid === d.pid
+  const teslimSayi = new Set([...(d.proje.teslimKayitlari || []).map((x) => x.link), ...(d.proje.planlar || []).map((x) => x.teslimLink)].filter(Boolean)).size
+  const yeniTeslim = ayniProje && d.teslimSayi != null && teslimSayi > d.teslimSayi
+  if (ayniProje && (yeniAnimasal.length || yeniTeslim)) {
+    const soru = yeniAnimasal.some((m) => String(m.metin || '').startsWith('⚠ Animasal soruyor'))
+    ses(soru ? 'soru' : yeniTeslim ? 'teslim' : 'mesaj')
+    if (d.mpKapali && yeniAnimasal.length) d.okunmamis = (d.okunmamis || 0) + yeniAnimasal.length
+    if (document.visibilityState !== 'visible') { gorulmemis += yeniAnimasal.length + (yeniTeslim ? 1 : 0); sonOlay = soru ? '⚠ Animasal soruyor' : yeniTeslim ? 'Yeni teslim linki' : 'Animasal mesajı'; baslikGuncelle() }
+  }
+  d.olayPid = d.pid
+  d.teslimSayi = teslimSayi
   d.sonMesaj = Math.max(0, ...(d.proje.mesajlar || []).map((m) => m.id))
   okunduBildir()
   // 30 sn'lik yenilemede açık bir seçim listesi (proje) kapanmasın: çizim bir sonraki yenilemeye kalır
@@ -359,7 +393,7 @@ function ciz() {
   $('#kok').innerHTML = `
   <header class="ust"><div class="dis"><img class="logo" alt="Animasal" src="logo.png"><div class="marka">Animasal <small>Post prod paneli</small></div>
     <div class="proje"><select id="proje" aria-label="Proje">${d.giris.projeler.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${esc(p.ad)}</option>`).join('')}</select>
-    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
+    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="${d.ses ? 'Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince ses çalar (sekme arkadayken de). Kapatmak için basın.' : 'Ses kapalı. Açınca Animasal mesajında, sorusunda ve teslim linkinde ses çalar.'}">${d.ses ? '🔊 Ses açık' : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
@@ -394,7 +428,7 @@ function ciz() {
       })()}
     </aside></div>
   </main>
-  <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
+  <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes" title="${d.ses ? 'Ses açık · kapatmak için basın' : 'Ses kapalı · açmak için basın'}">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
     <div class="mp-govde" id="mpGovde">${(P.mesajlar || []).map((m) => `<div class="balon ${m.taraf === 'animasal' ? 'biz' : 'siz'}">${m.plan ? `<span class="plan-et">${esc(planNoOf(m.plan) || m.plan)}</span>` : ''}<span>${esc(m.metin)}</span><small>${esc(m.ad)} · ${tarih(m.zaman)}${m.taraf === 'animasal' ? '' : m.okundu ? ' · ✓✓ Görüldü ' + tarih(m.okundu) : ' · ✓ Gönderildi'}</small></div>`).join('')}</div>
     <div class="mp-kim">Yazan: <input id="mpKim" placeholder="adınız" value="${esc(al('pp-kim') || '')}"> <span>(ortak hesapta ayırmak için)</span></div>
     <form class="mp-yaz" id="mpForm"><textarea id="mpMetin" placeholder="${d.mpPlan ? esc(planNoOf(d.mpPlan) || d.mpPlan) + ' hakkında yazın…' : 'Mesaj yazın…'}"></textarea><button class="btn ana">Gönder</button></form></aside>`
@@ -451,7 +485,9 @@ function baglantilar() {
   if ($('#ppPush')) $('#ppPush').onclick = () => pushDugme()
   $('#ara').oninput = (e) => { d.ara = e.target.value; ciz(); $('#ara').focus(); $('#ara').setSelectionRange(d.ara.length, d.ara.length) }
   $('#mpKim').onchange = (e) => { sakla('pp-kim', e.target.value.trim()); nabiz() }
-  $('#mpSes').onclick = () => { d.ses = !d.ses; sakla('pp-ses', d.ses ? '1' : '0'); if (d.ses) ding(); ciz() }
+  const sesDegistir = () => { d.ses = !d.ses; sakla('pp-ses', d.ses ? '1' : '0'); if (d.ses) { ses('soru', true); tost('Ses açık: Animasal soru sorunca bu ses çalar. Mesajda ve teslim linkinde daha kısa sesler.') } else tost('Ses kapalı.'); ciz() }
+  $('#mpSes').onclick = sesDegistir
+  if ($('#ppSes')) $('#ppSes').onclick = sesDegistir
   $('#mpAcKapa').onclick = () => { d.mpKapali = !d.mpKapali; if (!d.mpKapali) { d.okunmamis = 0; okunduBildir() } sakla('pp-mesaj-kapali', d.mpKapali ? '1' : '0'); ciz() }
   $('#mpForm').onsubmit = async (e) => { e.preventDefault(); const v = $('#mpMetin').value.trim(); if (!v) return
     const r = await sb.rpc('musteri_mesaj', { p_pid: d.pid, p_metin: v, p_bolum: d.bolum, p_plan: d.mpPlan, p_kim: al('pp-kim') || null })
