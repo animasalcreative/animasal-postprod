@@ -4,7 +4,7 @@
 /* global supabase */
 const $ = (s) => document.querySelector(s)
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const DURUM = { sira: ['Sırada', 'd-sira'], cal: ['Çalışılıyor', 'd-cal'], gon: ['Gönderildi', 'd-gon'], rev: ['Revizede', 'd-rev'], ok: ['Onaylandı', 'd-ok'], eks: ['Eksik', 'd-eks'], ipt: ['İptal', 'd-ipt'] }
+const DURUM = { sira: ['Sırada', 'd-sira'], cal: ['Çalışılıyor', 'd-cal'], gon: ['Gönderildi', 'd-gon'], oniz: ['Önizleme', 'd-oniz'], rev: ['Revizede', 'd-rev'], ok: ['Onaylandı', 'd-ok'], eks: ['Eksik', 'd-eks'], ipt: ['İptal', 'd-ipt'] }
 const sakla = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 const al = (k) => { try { return localStorage.getItem(k) } catch { return null } }
 const tarih = (t) => (t ? new Date(t).toLocaleString('tr-TR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
@@ -268,14 +268,18 @@ const teslimAlti = (t) => [t.ekIs ? `ek iş ${t.ekIs}` : '', t.servis ? `${t.ser
 const planlar = () => (d.proje?.planlar || []).filter((p) => p.bolum === d.bolum && !!p.tanitim === (d.gorunum === 'tanitim'))
 // müşterinin bekleyen kararı (Pipeline işleyene kadar) planın görünen durumunu değiştirir
 const bekleyenKarar = (pid) => (d.proje?.istekler || []).find((i) => i.tur === 'karar' && i.plan === pid && i.durum === 'yeni')
-const gorunenDurum = (p) => { const k = bekleyenKarar(p.id); return k ? k.veri.karar : p.durum }
+// 04.12 (Aytaç: "önizlemede olan planlar Gönderildi görünüyor; Önizleme olarak, sarı"): planın açılmış önizlemesi var ama plan gerçekten
+// gönderilmemiş (Animasal'da ya da render dosyası olmadan After Effects önizlemesi / ham görüntü kopyasıyla açılmış) → "Önizleme".
+// Onayla çıkmaz, "Kalanları onayla"ya girmez; önizlemeden revize istenebilir.
+const onizlemede = (p) => { const o = d.onizlemeler?.get(p.id); if (!o) return false; if (['sira', 'cal'].includes(p.durum)) return true; return p.durum === 'gon' && !!o.kaynak && o.kaynak !== 'render' }
+const gorunenDurum = (p) => { const k = bekleyenKarar(p.id); return k ? k.veri.karar : onizlemede(p) ? 'oniz' : p.durum }
 // 28.11 (Aytaç): Animasal'ın iptal ettiği plan (notuyla) onaylanmış sayılır, açık listeden kalkar, "Onaylanan planlar"a iner
 // plan kimliği → numara (mesajlarda plan kimliği tutulur; eski mesajlarda numara)
 const planNoOf = (id) => String((d.proje?.planlar || []).find((p) => p.id === id)?.no || '').split(' ')[0]
 const grupDurum = (p) => (gorunenDurum(p) === 'ipt' ? 'ok' : gorunenDurum(p))
 const bekleyenGeriAlma = (pid) => (d.proje?.istekler || []).find((i) => i.tur === 'revize-iptal' && i.plan === pid && (i.durum === 'yeni' || i.durum === 'isleniyor'))
 function sayac() {
-  const c = { toplam: 0, gon: 0, ok: 0, rev: 0, eks: 0, kalan: 0 }
+  const c = { toplam: 0, gon: 0, oniz: 0, ok: 0, rev: 0, eks: 0, kalan: 0 }
   for (const p of planlar()) { if (p.anaPlan) continue; const s = grupDurum(p); c.toplam++; if (s in c) c[s]++; if (s === 'sira' || s === 'cal') c.kalan++ }
   return c
 }
@@ -382,10 +386,10 @@ function ciz() {
   const sorular = (P.planlar || []).filter((x) => !x.anaPlan && animasalSoru(x.id))
   const satir = (p) => { const s = gorunenDurum(p), [ad, sinif] = DURUM[s] || DURUM.cal, karar = ['gon', 'rev', 'eks'].includes(s)
     return `<tr class="${p.acil ? 'acil' : ''}${d.secili.has(p.id) ? ' secili' : ''}${animasalSoru(p.id) ? ' soru' : ''}" data-plan="${p.id}"><td class="sec">${secilebilir(p) ? `<input type="checkbox" data-sec="${p.id}" ${d.secili.has(p.id) ? 'checked' : ''} aria-label="${esc(String(p.no).split(' ')[0])} planını seç">` : ''}</td><td class="no">${esc(String(p.no).split(' ')[0])}</td>
-          <td class="acik">${d.onizlemeler?.get(p.id) ? (d.onizlemeler.get(p.id).kaynak === 'plate' || (d.onizlemeler.get(p.id).dosyalar || []).some((f) => f.plate) ? `<button class="izle-btn" data-izle="${p.id}" title="Animasal çizerek göstermenizi istedi: ham görüntünün küçük kopyası açılır, kareye çizip not yazarak gönderin (plan revize olmaz)">✏ Çizerek göster</button>` : `<button class="izle-btn" data-izle="${p.id}" title="Önizleme: render'ın sıkıştırılmış küçük kopyası (teslim dosyası değildir). İzleyip kareye çizerek not bırakabilir, revize isteyebilirsiniz">▶ Önizleme</button>`) : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
+          <td class="acik">${d.onizlemeler?.get(p.id) ? (d.onizlemeler.get(p.id).kaynak === 'plate' || (d.onizlemeler.get(p.id).dosyalar || []).some((f) => f.plate) ? `<button class="izle-btn" data-izle="${p.id}" title="Animasal çizerek göstermenizi istedi: ham görüntünün küçük kopyası açılır, kareye çizip not yazarak gönderin (plan revize olmaz)">✏ Çizerek göster</button>` : `<button class="izle-btn" data-izle="${p.id}" title="${onizlemede(p) ? 'Önizleme: plan henüz gönderilmedi; bu sıkıştırılmış küçük bir kopya (teslim dosyası değildir). İzleyip kareye çizerek revize isteyebilirsiniz; onay, plan gönderilince' : "Önizleme: render'ın sıkıştırılmış küçük kopyası (teslim dosyası değildir). İzleyip kareye çizerek not bırakabilir, revize isteyebilirsiniz"}">▶ Önizleme</button>`) : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
           <td><span class="durum ${sinif}">${ad}</span>${s === 'ipt' ? '<small class="gizli-not">onaylandı sayılır</small>' : ''}</td>${P.ayar.tahminAcik ? `<td class="tt">${p.tahmin ? tarih(p.tahmin) + '<small>tahmini</small>' : '<small>—</small>'}</td>` : ''}
           <td>${['ipt', 'ok'].includes(s) ? '' : `<button class="acilbtn" data-acil="${p.id}" aria-pressed="${p.acil}">ACİL</button>`}</td>
-          <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${p.id}">Bu plan hakkında yaz</button></td></tr>` }
+          <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : s === 'oniz' ? '<small class="gizli-not">Önizleme · ▶ ile izleyip revize isteyebilirsiniz; onay, plan gönderilince</small>' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${p.id}">Bu plan hakkında yaz</button></td></tr>` }
   const sutun = P.ayar.tahminAcik ? 7 : 6
   d.ustSecilebilir = gorSec.map((p) => p.id)
   const acil = planlar().filter((p) => p.acil).length
@@ -399,8 +403,8 @@ function ciz() {
     <div class="govde"><section>
       <div class="kart ozet"><div class="ozet-ust"><div><h1>${esc(P.ad)}${b.no != null ? ' · Bölüm ' + b.no : ''}${d.gorunum === 'tanitim' ? ' · Tanıtım' : ''}</h1><div class="alt">Bağlı planlar ana planla tek sayılır · Animasal'ın iptal ettiği planlar onaylanmış sayılır</div></div>
         <div class="teslim"><div><div class="etiket">Teslim tarihi</div><div class="tarih">${b.teslimEdildi ? 'Teslim edildi' : tarih(b.teslim)}</div></div>${!b.teslimEdildi && P.ayar.tarihDegistir ? `<button class="btn" id="tarihDegis">${(P.istekler || []).some((i) => i.tur === 'teslim-tarihi' && i.bolum === d.bolum && ['yeni', 'ortak', 'karsi'].includes(i.durum)) ? 'Tarih isteğiniz iletildi' : 'Tarihi değiştir'}</button>` : ''}</div></div>
-        <div class="ozet-orta"><div class="sayilar">${kutu('toplam', 'Toplam plan')}${kutu('gon', 'Onayınızı bekliyor')}${kutu('ok', 'Onaylandı')}${kutu('rev', 'Revizede')}${kutu('eks', 'Eksik')}${kutu('kalan', "Animasal'da")}</div>${bildirimPaneli()}</div>
-        <div class="cubuk" aria-hidden="true">${parca(c.ok, '--ok')}${parca(c.gon, '--gon')}${parca(c.rev, '--rev')}${parca(c.eks, '--eks')}${parca(c.kalan, '--sira-z')}</div>
+        <div class="ozet-orta"><div class="sayilar">${kutu('toplam', 'Toplam plan')}${kutu('gon', 'Onayınızı bekliyor')}${c.oniz ? kutu('oniz', 'Önizlemede') : ''}${kutu('ok', 'Onaylandı')}${kutu('rev', 'Revizede')}${kutu('eks', 'Eksik')}${kutu('kalan', "Animasal'da")}</div>${bildirimPaneli()}</div>
+        <div class="cubuk" aria-hidden="true">${parca(c.ok, '--ok')}${parca(c.gon, '--gon')}${parca(c.oniz, '--oniz')}${parca(c.rev, '--rev')}${parca(c.eks, '--eks')}${parca(c.kalan, '--sira-z')}</div>
         ${P.ayar.tahminAcik && b.tahmin ? `<div class="tahmin">Animasal'ın tahmini: bütün planlar <b>${tarih(b.tahmin)}</b> gönderilmiş olacak.</div>` : ''}
       </div>
       <div class="kart" style="margin-top:16px;overflow:hidden"><div class="arac">
