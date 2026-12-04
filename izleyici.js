@@ -50,7 +50,7 @@
       ciz()
     }
     v.addEventListener('loadedmetadata', () => { $k('.izle-yuk').hidden = true; cubuk.max = kareSay() - 1; boyutla(); guncelle() })
-    v.addEventListener('error', () => { $k('.izle-yuk').hidden = false; $k('.izle-yuk').textContent = 'Önizleme açılamadı (bağlantı süresi dolmuş olabilir). Pencereyi kapatıp yeniden “İzle”ye basın.' })
+    v.addEventListener('error', () => { $k('.izle-yuk').hidden = false; $k('.izle-yuk').textContent = 'Önizleme açılamadı (bağlantı süresi dolmuş olabilir). Pencereyi kapatıp yeniden “Önizleme”ye basın.' })
     v.addEventListener('timeupdate', guncelle)
     v.addEventListener('seeked', guncelle)
     v.addEventListener('play', () => { $k('[data-oy]').textContent = '❚❚'; sekiller = []; ciz() })
