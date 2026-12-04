@@ -271,8 +271,11 @@ const bekleyenKarar = (pid) => (d.proje?.istekler || []).find((i) => i.tur === '
 // 04.12 (Aytaç: "önizlemede olan planlar Gönderildi görünüyor; Önizleme olarak, sarı"): planın açılmış önizlemesi var ama plan gerçekten
 // gönderilmemiş (Animasal'da ya da render dosyası olmadan After Effects önizlemesi / ham görüntü kopyasıyla açılmış) → "Önizleme".
 // Onayla çıkmaz, "Kalanları onayla"ya girmez; önizlemeden revize istenebilir.
-const onizlemede = (p) => { const o = d.onizlemeler?.get(p.id); if (!o) return false; if (['sira', 'cal'].includes(p.durum)) return true; return p.durum === 'gon' && !!o.kaynak && o.kaynak !== 'render' }
-const gorunenDurum = (p) => { const k = bekleyenKarar(p.id); return k ? k.veri.karar : onizlemede(p) ? 'oniz' : p.durum }
+// 04.12 (Aytaç: "gönderilmeden gönderildi olmasın; gerçek render'dan alınmış önizleme olsa bile WeTransfer'den gitmeden"): Gönderildi
+// yalnızca teslim linki (WeTransfer) gitmiş planda. Gitmemişse önizlemesi açıksa Önizleme, değilse Çalışılıyor.
+const gonderildiMi = (p) => !!p.teslimLink
+const onizlemede = (p) => !!d.onizlemeler?.get(p.id) && (['sira', 'cal'].includes(p.durum) || (p.durum === 'gon' && !gonderildiMi(p)))
+const gorunenDurum = (p) => { const k = bekleyenKarar(p.id); return k ? k.veri.karar : onizlemede(p) ? 'oniz' : p.durum === 'gon' && !gonderildiMi(p) ? 'cal' : p.durum }
 // 28.11 (Aytaç): Animasal'ın iptal ettiği plan (notuyla) onaylanmış sayılır, açık listeden kalkar, "Onaylanan planlar"a iner
 // plan kimliği → numara (mesajlarda plan kimliği tutulur; eski mesajlarda numara)
 const planNoOf = (id) => String((d.proje?.planlar || []).find((p) => p.id === id)?.no || '').split(' ')[0]
