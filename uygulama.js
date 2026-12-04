@@ -382,7 +382,7 @@ function ciz() {
   const sorular = (P.planlar || []).filter((x) => !x.anaPlan && animasalSoru(x.id))
   const satir = (p) => { const s = gorunenDurum(p), [ad, sinif] = DURUM[s] || DURUM.cal, karar = ['gon', 'rev', 'eks'].includes(s)
     return `<tr class="${p.acil ? 'acil' : ''}${d.secili.has(p.id) ? ' secili' : ''}${animasalSoru(p.id) ? ' soru' : ''}" data-plan="${p.id}"><td class="sec">${secilebilir(p) ? `<input type="checkbox" data-sec="${p.id}" ${d.secili.has(p.id) ? 'checked' : ''} aria-label="${esc(String(p.no).split(' ')[0])} planını seç">` : ''}</td><td class="no">${esc(String(p.no).split(' ')[0])}</td>
-          <td class="acik">${d.onizlemeler?.get(p.id) ? `<button class="izle-btn" data-izle="${p.id}" title="Render önizlemesini izle; kareye çizip not bırakarak revize isteyebilirsiniz">▶ İzle</button>` : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
+          <td class="acik">${d.onizlemeler?.get(p.id) ? (d.onizlemeler.get(p.id).kaynak === 'plate' || (d.onizlemeler.get(p.id).dosyalar || []).some((f) => f.plate) ? `<button class="izle-btn" data-izle="${p.id}" title="Animasal çizerek göstermenizi istedi: ham görüntünün küçük kopyası açılır, kareye çizip not yazarak gönderin (plan revize olmaz)">✏ Çizerek göster</button>` : `<button class="izle-btn" data-izle="${p.id}" title="Render önizlemesini izle; kareye çizip not bırakarak revize isteyebilirsiniz">▶ İzle</button>`) : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
           <td><span class="durum ${sinif}">${ad}</span>${s === 'ipt' ? '<small class="gizli-not">onaylandı sayılır</small>' : ''}</td>${P.ayar.tahminAcik ? `<td class="tt">${p.tahmin ? tarih(p.tahmin) + '<small>tahmini</small>' : '<small>—</small>'}</td>` : ''}
           <td>${['ipt', 'ok'].includes(s) ? '' : `<button class="acilbtn" data-acil="${p.id}" aria-pressed="${p.acil}">ACİL</button>`}</td>
           <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${p.id}">Bu plan hakkında yaz</button></td></tr>` }
@@ -471,8 +471,31 @@ async function izleAc(pid) {
     dosyalar.push({ ...f, url: r.data.signedUrl })
   }
   const s = gorunenDurum(p)
+  const no = String(p.no).split(' ')[0]
+  // 04.12 (Aytaç: "çizim istediğimizde plan render edilmemiş olsa bile post prod'a bir izleme gitmeli"): Animasal çizerek göstermenizi
+  // istediyse plate'in küçük kopyası açılır; Onayla / Revize yok, yalnızca "Çizimi gönder" (plan revize olmaz, çizim Animasal'a işaret olarak düşer)
+  // kaynak SQL'den (postprod-cizim.sql); çalıştırılmamışsa dosya kaydındaki plate işareti (plate kopyasında hiçbir zaman Revize / Onayla çıkmasın)
+  if (o.kaynak === 'plate' || (o.dosyalar || []).some((f) => f.plate)) {
+    return window.ppIzle({
+      baslik: `${no} · ${p.aciklama || ''} · ham görüntü (plate)`,
+      dosyalar,
+      gonderEtiket: 'Çizimi gönder · bu kare',
+      notIpucu: 'Nerede, ne yapılsın? Kısa not yazın; kareye çizerek gösterin',
+      notZorunlu: 'Önce kısa bir not yazın (ör. "bu tabela silinecek")',
+      gonderAciklama: 'Bu, Animasal’ın sizden çizerek göstermenizi istediği ham görüntünün küçük bir kopyası (render değil). “Çizimi gönder”: çiziminiz ve notunuz o kareyle Animasal’a gider; planın durumu değişmez. Birden çok kareye ayrı ayrı gönderebilirsiniz. Kapat: hiçbir şey gönderilmez.',
+      onRevize: async (not, isaret) => {
+        const r = await istek('isaret', { not, isaret }, pid)
+        if (!r) return false
+        await sb.rpc('musteri_mesaj', { p_pid: d.pid, p_metin: `✏ ${no}: kareye çizerek gösterdik (kare ${isaret.kare}) · ${not}`, p_bolum: d.bolum, p_plan: pid, p_kim: al('pp-kim') || null })
+        await yukle()
+        tost('Çizim Animasal’a gönderildi (kare ' + isaret.kare + ')')
+        return true
+      },
+      onOnay: null
+    })
+  }
   window.ppIzle({
-    baslik: `${String(p.no).split(' ')[0]} · ${p.aciklama || ''}`,
+    baslik: `${no} · ${p.aciklama || ''}`,
     dosyalar,
     onRevize: async (not, isaret) => { const r = await istek('karar', { karar: 'rev', not, isaret }, pid); if (r) tost('Revize gönderildi (kare ' + isaret.kare + ')'); return !!r },
     onOnay: ['gon', 'rev', 'eks'].includes(s) ? async () => { const r = await istek('karar', { karar: 'ok' }, pid); if (r) tost('Onaylandı'); return !!r } : null

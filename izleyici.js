@@ -31,9 +31,9 @@
         ${RENKLER.map((r) => `<button class="izle-renk" data-r="${r}" style="background:${r}" aria-pressed="${r === renk}" aria-label="Renk ${r}"></button>`).join('')}
         <button class="btn" data-geri title="Son çizimi sil">Geri al</button><button class="btn" data-temiz>Temizle</button>
       </div>
-      <div class="izle-not"><textarea placeholder="Bu karede ne düzelsin? (Çizim isteğe bağlı; not zorunlu)"></textarea>
-        <div class="izle-dug"><button class="btn ana" data-rev>Revize iste · bu kare</button>${o.onOnay ? '<button class="btn" data-onay>Onayla</button>' : ''}</div>
-        <small class="gizli-not">“Revize iste”: plan Animasal'da revizeye döner; notunuz ve çiziminiz o kareyle birlikte sanatçıya gider. Henüz işlenmediyse plan satırındaki “Vazgeç” ile geri çekebilirsiniz. Kapat: hiçbir şey gönderilmez.</small></div>
+      <div class="izle-not"><textarea placeholder="${esc(o.notIpucu || 'Bu karede ne düzelsin? (Çizim isteğe bağlı; not zorunlu)')}"></textarea>
+        <div class="izle-dug"><button class="btn ana" data-rev>${esc(o.gonderEtiket || 'Revize iste · bu kare')}</button>${o.onOnay ? '<button class="btn" data-onay>Onayla</button>' : ''}</div>
+        <small class="gizli-not">${esc(o.gonderAciklama || '“Revize iste”: plan Animasal’da revizeye döner; notunuz ve çiziminiz o kareyle birlikte sanatçıya gider. Henüz işlenmediyse plan satırındaki “Vazgeç” ile geri çekebilirsiniz. Kapat: hiçbir şey gönderilmez.')}</small></div>
     </div>`
     document.body.appendChild(k)
     const $k = (s) => k.querySelector(s)
@@ -118,7 +118,7 @@
       if (b.hasAttribute('data-temiz')) { sekiller = []; ciz(); return }
       if (b.hasAttribute('data-rev') && !mesgul) {
         const not = $k('textarea').value.trim()
-        if (!not) { $k('textarea').focus(); $k('textarea').placeholder = 'Önce bu karede ne düzeleceğini yazın'; return }
+        if (!not) { $k('textarea').focus(); $k('textarea').placeholder = o.notZorunlu || 'Önce bu karede ne düzeleceğini yazın'; return }
         mesgul = true; b.disabled = true
         const n = kareOf()
         const ok = await o.onRevize(not, { kare: n, tc: tcYaz(n, fps(), d().tcSn), cizim: sekiller, renk, onizleme: true, dosya: d().ad })
