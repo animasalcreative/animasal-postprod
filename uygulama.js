@@ -236,6 +236,8 @@ const planlar = () => (d.proje?.planlar || []).filter((p) => p.bolum === d.bolum
 const bekleyenKarar = (pid) => (d.proje?.istekler || []).find((i) => i.tur === 'karar' && i.plan === pid && i.durum === 'yeni')
 const gorunenDurum = (p) => { const k = bekleyenKarar(p.id); return k ? k.veri.karar : p.durum }
 // 28.11 (Aytaç): Animasal'ın iptal ettiği plan (notuyla) onaylanmış sayılır, açık listeden kalkar, "Onaylanan planlar"a iner
+// plan kimliği → numara (mesajlarda plan kimliği tutulur; eski mesajlarda numara)
+const planNoOf = (id) => String((d.proje?.planlar || []).find((p) => p.id === id)?.no || '').split(' ')[0]
 const grupDurum = (p) => (gorunenDurum(p) === 'ipt' ? 'ok' : gorunenDurum(p))
 const bekleyenGeriAlma = (pid) => (d.proje?.istekler || []).find((i) => i.tur === 'revize-iptal' && i.plan === pid && (i.durum === 'yeni' || i.durum === 'isleniyor'))
 function sayac() {
@@ -340,12 +342,16 @@ function ciz() {
   const secilebilir = (p) => ['gon', 'rev', 'eks', 'ok'].includes(gorunenDurum(p))
   for (const id of [...d.secili]) if (!planlar().some((p) => p.id === id && secilebilir(p))) d.secili.delete(id)
   const gorSec = gor.filter(secilebilir)
+  // 04.12: Animasal'ın plana bağlı sorusu ("⚠ Animasal soruyor"), post prod o plana cevap yazana kadar satırda görünür
+  // 04.12: eski mesajlarda plan numarası da yazılmış olabilir; Animasal "✓ Animasal …" (çözüldü) yazınca da kapanır
+  const animasalSoru = (id) => { const pl = (P.planlar || []).find((x) => x.id === id); const no = pl ? String(pl.no).split(' ')[0] : null; const l = (P.mesajlar || []).filter((m) => m.plan === id || (no && m.plan === no)); const q = [...l].reverse().find((m) => m.taraf === 'animasal' && String(m.metin || '').startsWith('⚠ Animasal soruyor')); return q && !l.some((m) => m.zaman > q.zaman && (m.taraf !== 'animasal' || String(m.metin || '').startsWith('✓ Animasal'))) ? q : null }
+  const sorular = (P.planlar || []).filter((x) => !x.anaPlan && animasalSoru(x.id))
   const satir = (p) => { const s = gorunenDurum(p), [ad, sinif] = DURUM[s] || DURUM.cal, karar = ['gon', 'rev', 'eks'].includes(s)
-    return `<tr class="${p.acil ? 'acil' : ''}${d.secili.has(p.id) ? ' secili' : ''}"><td class="sec">${secilebilir(p) ? `<input type="checkbox" data-sec="${p.id}" ${d.secili.has(p.id) ? 'checked' : ''} aria-label="${esc(String(p.no).split(' ')[0])} planını seç">` : ''}</td><td class="no">${esc(String(p.no).split(' ')[0])}</td>
-          <td class="acik">${d.onizlemeler?.get(p.id) ? `<button class="izle-btn" data-izle="${p.id}" title="Render önizlemesini izle; kareye çizip not bırakarak revize isteyebilirsiniz">▶ İzle</button>` : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
+    return `<tr class="${p.acil ? 'acil' : ''}${d.secili.has(p.id) ? ' secili' : ''}${animasalSoru(p.id) ? ' soru' : ''}" data-plan="${p.id}"><td class="sec">${secilebilir(p) ? `<input type="checkbox" data-sec="${p.id}" ${d.secili.has(p.id) ? 'checked' : ''} aria-label="${esc(String(p.no).split(' ')[0])} planını seç">` : ''}</td><td class="no">${esc(String(p.no).split(' ')[0])}</td>
+          <td class="acik">${d.onizlemeler?.get(p.id) ? `<button class="izle-btn" data-izle="${p.id}" title="Render önizlemesini izle; kareye çizip not bırakarak revize isteyebilirsiniz">▶ İzle</button>` : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}</td>
           <td><span class="durum ${sinif}">${ad}</span>${s === 'ipt' ? '<small class="gizli-not">onaylandı sayılır</small>' : ''}</td>${P.ayar.tahminAcik ? `<td class="tt">${p.tahmin ? tarih(p.tahmin) + '<small>tahmini</small>' : '<small>—</small>'}</td>` : ''}
           <td>${['ipt', 'ok'].includes(s) ? '' : `<button class="acilbtn" data-acil="${p.id}" aria-pressed="${p.acil}">ACİL</button>`}</td>
-          <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${esc(String(p.no).split(' ')[0])}">Bu plan hakkında yaz</button></td></tr>` }
+          <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${p.id}">Bu plan hakkında yaz</button></td></tr>` }
   const sutun = P.ayar.tahminAcik ? 7 : 6
   d.ustSecilebilir = gorSec.map((p) => p.id)
   const acil = planlar().filter((p) => p.acil).length
@@ -353,7 +359,7 @@ function ciz() {
   $('#kok').innerHTML = `
   <header class="ust"><div class="dis"><img class="logo" alt="Animasal" src="logo.png"><div class="marka">Animasal <small>Post prod paneli</small></div>
     <div class="proje"><select id="proje" aria-label="Proje">${d.giris.projeler.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${esc(p.ad)}</option>`).join('')}</select>
-    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="cikis">Çıkış</button></div></div></header>
+    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
@@ -389,9 +395,9 @@ function ciz() {
     </aside></div>
   </main>
   <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
-    <div class="mp-govde" id="mpGovde">${(P.mesajlar || []).map((m) => `<div class="balon ${m.taraf === 'animasal' ? 'biz' : 'siz'}">${m.plan ? `<span class="plan-et">${esc(m.plan)}</span>` : ''}<span>${esc(m.metin)}</span><small>${esc(m.ad)} · ${tarih(m.zaman)}${m.taraf === 'animasal' ? '' : m.okundu ? ' · ✓✓ Görüldü ' + tarih(m.okundu) : ' · ✓ Gönderildi'}</small></div>`).join('')}</div>
+    <div class="mp-govde" id="mpGovde">${(P.mesajlar || []).map((m) => `<div class="balon ${m.taraf === 'animasal' ? 'biz' : 'siz'}">${m.plan ? `<span class="plan-et">${esc(planNoOf(m.plan) || m.plan)}</span>` : ''}<span>${esc(m.metin)}</span><small>${esc(m.ad)} · ${tarih(m.zaman)}${m.taraf === 'animasal' ? '' : m.okundu ? ' · ✓✓ Görüldü ' + tarih(m.okundu) : ' · ✓ Gönderildi'}</small></div>`).join('')}</div>
     <div class="mp-kim">Yazan: <input id="mpKim" placeholder="adınız" value="${esc(al('pp-kim') || '')}"> <span>(ortak hesapta ayırmak için)</span></div>
-    <form class="mp-yaz" id="mpForm"><textarea id="mpMetin" placeholder="${d.mpPlan ? esc(d.mpPlan) + ' hakkında yazın…' : 'Mesaj yazın…'}"></textarea><button class="btn ana">Gönder</button></form></aside>`
+    <form class="mp-yaz" id="mpForm"><textarea id="mpMetin" placeholder="${d.mpPlan ? esc(planNoOf(d.mpPlan) || d.mpPlan) + ' hakkında yazın…' : 'Mesaj yazın…'}"></textarea><button class="btn ana">Gönder</button></form></aside>`
   document.body.classList.toggle('mp-acik', !d.mpKapali)
   baglantilar()
   yazilariKoy(korunan)
@@ -514,6 +520,16 @@ function baglantilar() {
   document.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => { d.gorunum = x.dataset.g; d.suzgec = null; d.secili.clear(); ciz() }))
   document.querySelectorAll('[data-s]').forEach((x) => (x.onclick = () => { d.suzgec = d.suzgec === x.dataset.s ? null : x.dataset.s; ciz() }))
   document.querySelectorAll('[data-msj]').forEach((x) => (x.onclick = () => { d.mpPlan = x.dataset.msj; d.mpKapali = false; ciz(); $('#mpMetin').focus() }))
+  // 04.12 kırmızı soru barı: plana git (bölümü / tanıtımı açar, satırı ortalar)
+  document.querySelectorAll('[data-sorugit]').forEach((x) => (x.onclick = () => {
+    const pl = (d.proje?.planlar || []).find((y) => y.id === x.dataset.sorugit)
+    if (!pl) return
+    d.bolum = pl.bolum; d.gorunum = pl.tanitim ? 'tanitim' : 'plan'; d.suzgec = null; d.ara = ''
+    if (pl.anaPlan == null && ['ok', 'ipt'].includes(grupDurum(pl))) d.okAcik = true
+    ciz()
+    const tr = document.querySelector(`tr[data-plan="${pl.id}"]`)
+    if (tr) { tr.scrollIntoView({ block: 'center' }); tr.classList.add('yanip'); setTimeout(() => tr.classList.remove('yanip'), 1600) }
+  }))
   document.querySelectorAll('[data-acil]').forEach((x) => (x.onclick = async () => { const acik = x.getAttribute('aria-pressed') !== 'true'
     const r = await istek('acil', { acil: acik }, x.dataset.acil); if (r) tost(r.ortak ? "Acil sınırı doldu: Animasal'la ortak karar isteği gönderildi" : acik ? "Acil yapıldı · Animasal'a iletildi" : 'Acil kaldırıldı') }))
   document.querySelectorAll('[data-ik]').forEach((x) => (x.onclick = async () => { await istek('ortak-cevap', { istek: +x.dataset.id, kabul: x.dataset.ik === '1' }) }))

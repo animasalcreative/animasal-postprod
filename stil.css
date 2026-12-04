@@ -209,3 +209,12 @@ tr.secili td{background:var(--vurgu-acik)}
 .izle-not textarea{width:100%;min-height:56px;background:var(--yuzey2);border:1px solid var(--cizgi);color:var(--yazi);border-radius:8px;padding:8px 10px;font:inherit;box-sizing:border-box}
 .izle-dug{display:flex;gap:8px;margin:6px 0 4px}
 @media (max-width:640px){.izle-kutu{padding:8px}.izle-sahne{max-height:40vh}}
+/* 04.12 Animasal'ın sorduğu planlar: kırmızı satır + üstte kırmızı bar */
+tr.soru td{background:rgba(224,102,102,.16)}
+tr.soru td:first-child{box-shadow:inset 4px 0 0 var(--rev,#e06666)}
+tr.yanip td{animation:yanip 1.6s ease}
+@keyframes yanip{0%,60%{background:rgba(224,102,102,.45)}}
+.soru-bar{background:#c0392b;color:#fff}
+.soru-bar .dis{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:8px}
+.soru-bar .soru-git{background:#fff;color:#c0392b;border:0;border-radius:6px;padding:3px 9px;font-weight:600;cursor:pointer}
+.soru-bar .gizli-not{color:#ffe1dc}
