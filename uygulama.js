@@ -264,7 +264,7 @@ function teslimListesi() {
   for (const t of l) { const g = t.ekIs || ''; say[g] = (say[g] || 0) + 1; t.etiket = `${t.ekIs ? t.ekIs + ' · ' : ''}Part_${iki(say[g])}` }
   return l.reverse()
 }
-const teslimAlti = (t) => [t.ekIs ? `ek iş ${t.ekIs}` : '', t.servis ? `${t.servis} linki` : t.plan ? `${t.plan} plan` : t.dosya ? `${t.dosya} dosya` : ''].filter(Boolean).join(' · ')
+const teslimAlti = (t) => [t.ekIs ? `ek iş ${t.ekIs}` : '', t.servis ? `${t.servis} linki` : t.dosya ? `${t.dosya} dosya` : t.plan ? `${t.plan} plan` : ''].filter(Boolean).join(' · ')
 const planlar = () => (d.proje?.planlar || []).filter((p) => p.bolum === d.bolum && !!p.tanitim === (d.gorunum === 'tanitim'))
 // müşterinin bekleyen kararı (Pipeline işleyene kadar) planın görünen durumunu değiştirir
 const bekleyenKarar = (pid) => (d.proje?.istekler || []).find((i) => i.tur === 'karar' && i.plan === pid && i.durum === 'yeni')
