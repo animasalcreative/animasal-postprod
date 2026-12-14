@@ -195,7 +195,7 @@ tr.secili td{background:var(--vurgu-acik)}
 .izle-kutu{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:12px;width:min(1180px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;gap:8px;padding:12px;overflow:auto}
 .izle-ust{display:flex;gap:10px;align-items:center}.izle-ust b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .izle-sec{display:flex;gap:4px}
-.izle-sahne{position:relative;background:#000;border-radius:8px;aspect-ratio:16/9;max-height:62vh;width:100%}
+.izle-sahne{--oran:1.7778;position:relative;background:#000;border-radius:8px;aspect-ratio:var(--oran);width:min(100%,calc(62vh * var(--oran)));margin:0 auto}
 .izle-sahne video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .izle-sahne canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .izle-yuk{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font-size:14px;padding:16px;text-align:center}
@@ -208,7 +208,7 @@ tr.secili td{background:var(--vurgu-acik)}
 .izle-renk[aria-pressed="true"]{outline:2px solid var(--yazi);outline-offset:1px}
 .izle-not textarea{width:100%;min-height:56px;background:var(--yuzey2);border:1px solid var(--cizgi);color:var(--yazi);border-radius:8px;padding:8px 10px;font:inherit;box-sizing:border-box}
 .izle-dug{display:flex;gap:8px;margin:6px 0 4px}
-@media (max-width:640px){.izle-kutu{padding:8px}.izle-sahne{max-height:40vh}}
+@media (max-width:640px){.izle-kutu{padding:8px}.izle-sahne{width:min(100%,calc(40vh * var(--oran)))}}
 /* 04.12 Animasal'ın sorduğu planlar: kırmızı satır + üstte kırmızı bar */
 tr.soru td{background:rgba(224,102,102,.16)}
 tr.soru td:first-child{box-shadow:inset 4px 0 0 var(--rev,#e06666)}
@@ -218,3 +218,26 @@ tr.yanip td{animation:yanip 1.6s ease}
 .soru-bar .dis{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:8px}
 .soru-bar .soru-git{background:#fff;color:#c0392b;border:0;border-radius:6px;padding:3px 9px;font-weight:600;cursor:pointer}
 .soru-bar .gizli-not{color:#ffe1dc}
+/* 14.12: revize sayısı balonu, geçmiş (yalnızca okunur), açıklama yazma, tanışma formu */
+.rev-balon{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--rev);color:#fff;font:700 11px/1 var(--f-govde,inherit);vertical-align:middle}
+.gecmis-btn,.brief-btn{display:block;margin-top:4px;background:none;border:0;padding:0;color:var(--soluk);font-size:12px;cursor:pointer;text-decoration:underline dotted}
+.gecmis-btn:hover,.brief-btn:hover{color:var(--yazi)}
+.gecmis-liste{display:grid;gap:8px;max-height:55vh;overflow:auto}
+.gecmis-satir{border:1px solid var(--cizgi);border-radius:8px;padding:8px 10px;display:grid;gap:3px}
+.gecmis-satir small{color:var(--soluk)} .gecmis-satir .eski{color:var(--soluk);text-decoration:line-through}
+.form-hatir{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--gon-z,var(--yuzey2));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pencere.genis{max-width:720px;max-height:92vh;overflow:auto}
+.pencere fieldset.soru{border:1px solid var(--cizgi);border-radius:10px;padding:10px 12px;display:grid;gap:6px;margin:0}
+.pencere fieldset.soru legend{font-weight:700;padding:0 4px}
+.pencere label.secenek{display:block;color:var(--yazi);line-height:1.5}
+.pencere label.secenek input{margin:0 8px 0 0;vertical-align:-2px}
+.pencere .oner{font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:6px;padding:0 5px;margin-left:4px}
+.sheet-onizle{margin:4px 0 0 26px;overflow-x:auto}
+.sheet-onizle table{border-collapse:collapse;font-size:12px;min-width:460px}
+.sheet-onizle th,.sheet-onizle td{border:1px solid var(--cizgi);padding:3px 5px;text-align:left}
+.sheet-onizle input,.sheet-onizle select{width:100%;background:transparent;border:0;color:var(--yazi);font:inherit;padding:2px}
+.sheet-onizle td.an{color:var(--soluk)}
+@media (max-width:600px){.sheet-onizle{margin-left:0}}
+.pencere .etiket-kucuk{font-size:12px;color:var(--soluk);margin-bottom:4px}
+.pencere .brief-oku{background:var(--yuzey2);border:1px solid var(--cizgi);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
+.pencere [hidden]{display:none !important}

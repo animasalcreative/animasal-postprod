@@ -49,7 +49,7 @@
       sekiller = []
       ciz()
     }
-    v.addEventListener('loadedmetadata', () => { $k('.izle-yuk').hidden = true; cubuk.max = kareSay() - 1; boyutla(); guncelle() })
+    v.addEventListener('loadedmetadata', () => { $k('.izle-yuk').hidden = true; if (v.videoWidth && v.videoHeight) $k('.izle-sahne').style.setProperty('--oran', v.videoWidth / v.videoHeight); /* 14.12: dikey / kare video kendi oranında */ cubuk.max = kareSay() - 1; boyutla(); guncelle() })
     v.addEventListener('error', () => { $k('.izle-yuk').hidden = false; $k('.izle-yuk').textContent = 'Önizleme açılamadı (bağlantı süresi dolmuş olabilir). Pencereyi kapatıp yeniden “Önizleme”ye basın.' })
     v.addEventListener('timeupdate', guncelle)
     v.addEventListener('seeked', guncelle)
