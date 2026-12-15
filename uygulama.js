@@ -839,7 +839,13 @@ function briefAc(pid, taslakVar) {
     k.remove(); ciz(); tost(`✓ Listeye eklendi (${taslaklar().length}) · bitince “Onayla ve gönder”e basın`)
   }
 }
-const kalipOrnekPP = (kalip, n = 1) => String(kalip || '').toUpperCase().replace(/\{BLM\}/g, String(d.bolum ?? 1)).replace(/\{N+\}/g, (m) => String(n).padStart(m.length - 2, '0'))
+// 15.12: kalıp {NNN} yerine düz örnekle yazılmışsa (ör. "P001", "ABC_P001") sondaki rakamlar numara sayılır ve artar
+const kalipOrnekPP = (kalip, n = 1) => {
+  const k = String(kalip || '').toUpperCase().replace(/\{BLM\}/g, String(d.bolum ?? 1))
+  if (/\{N+\}/.test(k)) return k.replace(/\{N+\}/g, (m) => String(n).padStart(m.length - 2, '0'))
+  const m = k.match(/^(.*?)(\d+)([A-Z]?)$/)
+  return m ? m[1] + String(n).padStart(m[2].length, '0') : k + String(n).padStart(3, '0')
+}
 function formGerekirseAc() {
   const a = d.sayfaAyar || {}
   if (!a.formAcik || a.kurulum || sessionStorage.getItem('pp-form-sonra-' + d.pid)) return
