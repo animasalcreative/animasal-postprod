@@ -241,3 +241,11 @@ tr.yanip td{animation:yanip 1.6s ease}
 .pencere .etiket-kucuk{font-size:12px;color:var(--soluk);margin-bottom:4px}
 .pencere .brief-oku{background:var(--yuzey2);border:1px solid var(--cizgi);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
 .pencere [hidden]{display:none !important}
+
+/* 15.12: gönderilmemiş açıklama listesi + büyük harf yazım */
+.taslak-serit{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 18px;background:#fff4d6;border-top:1px solid var(--cizgi);color:#5a4300}
+.taslak-serit b{margin-right:4px}
+.taslak-serit .gizli-not{margin-right:auto}
+.taslak-et{color:#8a6500}
+.btn.kucuk{padding:1px 8px;font-size:11px;margin-left:6px}
+.buyuk-yaz{text-transform:uppercase}
