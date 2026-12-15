@@ -249,3 +249,16 @@ tr.yanip td{animation:yanip 1.6s ease}
 .taslak-et{color:#8a6500}
 .btn.kucuk{padding:1px 8px;font-size:11px;margin-left:6px}
 .buyuk-yaz{text-transform:uppercase}
+.pencere.genis{max-width:860px}
+.liste-kap{max-height:55vh;overflow:auto;border:1px solid var(--cizgi);border-radius:8px}
+.liste-tablo{width:100%;border-collapse:collapse}
+.liste-tablo th{position:sticky;top:0;background:var(--yuzey);text-align:left;font-size:11px;color:var(--soluk);padding:6px 8px;border-bottom:1px solid var(--cizgi)}
+.liste-tablo td{padding:4px 6px;border-bottom:1px solid var(--cizgi);vertical-align:top}
+.liste-tablo td.sira{color:var(--soluk);font-size:12px;width:28px;padding-top:10px}
+.liste-tablo input{width:100%;box-sizing:border-box}
+.liste-tablo .l-no{width:130px}
+.l-uyari{display:block;color:#c98a00;font-size:11px;min-height:0}
+.l-uyari:empty{display:none}
+tr.taslak-satir td{background:#fff8e1;color:#5a4300}
+.taslak-durum{background:#ffe7a3;color:#5a4300;padding:2px 8px;border-radius:10px;font-size:12px}
+tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}

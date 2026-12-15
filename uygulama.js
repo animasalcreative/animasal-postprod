@@ -423,12 +423,14 @@ function ciz() {
         <div class="gorunum"><button class="gbtn" data-g="plan" aria-pressed="${d.gorunum === 'plan'}">Bölüm planları</button><button class="gbtn" data-g="tanitim" aria-pressed="${d.gorunum === 'tanitim'}">Tanıtım</button></div>
         <input id="ara" type="search" placeholder="Plan no ya da açıklama ara" value="${esc(d.ara)}">
         <span class="acil-say">Acil: <b>${acil}</b> / ${P.ayar.acilSinir}</span>
-        ${d.sayfaAyar?.briefYaz && d.gorunum !== 'tanitim' ? '<button class="btn" id="planEkle" title="Bu bölüme yeni plan ekleyin (numara + açıklama). Görüntüsünü her zamanki gibi WeTransfer linkiyle gönderin.">+ Plan ekle</button>' : ''}
+        ${d.sayfaAyar?.briefYaz && d.gorunum !== 'tanitim' ? '<button class="btn" id="planEkle" title="Yeni planları bir listeye yazın: numaralar sırayla kendiliğinden gelir, Enter yeni satır açar; bitince Onayla ve gönder. Görüntüleri her zamanki gibi WeTransfer linkiyle gönderin.">+ Plan ekle</button>' : ''}
         <button class="btn ana" id="kalanlar" ${c.gon ? '' : 'disabled'}>Kalanları onayla (${c.gon})</button></div>
         ${d.gorunum !== 'tanitim' ? taslakSeridi() : ''}
         ${d.secili.size ? `<div class="secim-serit" role="region" aria-label="Seçilen planlar"><b>${d.secili.size} plan seçildi</b><button class="btn ana" id="topOk">Onayla</button><button class="btn" id="topRev">Revize</button><button class="btn" id="topEks">Eksik</button><button class="btn" id="secKaldir">Seçimi kaldır</button></div>` : ''}
         <div class="tablo-kap"><table><thead><tr><th class="sec">${gorSec.length ? `<input type="checkbox" id="hepsiSec" ${gorSec.every((p) => d.secili.has(p.id)) ? 'checked' : ''} aria-label="Listedekilerin hepsini seç">` : ''}</th><th>Plan</th><th>Açıklama</th><th>Durum</th>${P.ayar.tahminAcik ? '<th>Tahmini</th>' : ''}<th>Acil</th><th>Kararınız</th></tr></thead><tbody>
-        ${gor.map(satir).join('') || `<tr><td colspan="${sutun}" class="gizli-not">Plan yok.</td></tr>`}
+        ${d.gorunum !== 'tanitim' ? taslaklar().filter((t) => !t.plan).map((t) => `<tr class="taslak-satir"><td class="sec"></td><td class="no">${esc(t.no)}</td><td class="acik">${esc(t.aciklama)}<span class="pmusteri taslak-et">Yeni plan · listede, henüz gönderilmedi</span></td><td><span class="durum taslak-durum">Gönderilmedi</span></td><td colspan="${sutun - 4}"><button class="btn kucuk" data-tduzno="${esc(t.no)}">Düzenle</button><button class="btn kucuk" data-tsilno="${esc(t.no)}" title="Bu planı listeden siler; Animasal'a hiçbir şey gitmez">Sil</button></td></tr>`).join('') : ''}
+        ${d.gorunum !== 'tanitim' ? (d.proje?.istekler || []).filter((i) => i.tur === 'brief' && !i.plan && (i.bolum ?? null) === (d.bolum ?? null) && ['yeni', 'isleniyor'].includes(i.durum) && !planlar().some((p) => noSayi(p.no) === noSayi(i.veri?.no))).map((i) => `<tr class="taslak-satir gonderildi"><td class="sec"></td><td class="no">${esc(i.veri?.no || '')}</td><td class="acik">${esc(i.veri?.aciklama || '')}<span class="pmusteri">Yeni plan · Animasal'a iletiliyor, birazdan listeye girer</span></td><td><span class="durum taslak-durum">İletiliyor</span></td><td colspan="${sutun - 4}"></td></tr>`).join('') : ''}
+        ${gor.map(satir).join('') || (taslaklar().some((t) => !t.plan) && d.gorunum !== 'tanitim' ? '' : `<tr><td colspan="${sutun}" class="gizli-not">Plan yok.</td></tr>`)}
         ${okListe.length ? `<tr class="ok-baslik"><td colspan="${sutun}"><button id="okAcKapa" aria-expanded="${d.okAcik}">${d.okAcik ? '▾' : '▸'} Onaylanan planlar (${okListe.length})</button><small class="gizli-not"> · fikriniz değişirse "Revize iste" ile onayı geri alabilirsiniz</small></td></tr>${d.okAcik ? okListe.map(satir).join('') : ''}` : ''}
         </tbody></table></div></div>
     </section>
@@ -522,7 +524,9 @@ async function izleAc(pid) {
 function baglantilar() {
   document.querySelectorAll('[data-gecmis]').forEach((x) => { x.onclick = () => gecmisAc(x.dataset.gecmis) })
   document.querySelectorAll('[data-brief]').forEach((x) => { x.onclick = () => briefAc(x.dataset.brief) })
-  if ($('#planEkle')) $('#planEkle').onclick = () => briefAc(null)
+  if ($('#planEkle')) $('#planEkle').onclick = () => planListesiAc()
+  document.querySelectorAll('[data-tduzno]').forEach((x) => { x.onclick = () => planListesiAc(x.dataset.tduzno) })
+  document.querySelectorAll('[data-tsilno]').forEach((x) => { x.onclick = () => { taslakSil(null, x.dataset.tsilno); ciz(); tost(`${x.dataset.tsilno} listeden silindi; Animasal'a hiçbir şey gitmedi.`) } })
   if ($('#taslakGor')) $('#taslakGor').onclick = () => taslakListesi()
   document.querySelectorAll('[data-tsilp]').forEach((x) => { x.onclick = () => { const t = taslakOf(x.dataset.tsilp); if (t) { taslakSil(t.plan, t.no); ciz(); tost("Listeden silindi; Animasal'a hiçbir şey gitmedi.") } } })
   document.querySelectorAll('[data-plansil]').forEach((x) => { x.onclick = () => planSilAc(x.dataset.plansil) })
@@ -699,11 +703,27 @@ function taslakListesi() {
   $k('#tGonder').onclick = () => { k.remove(); taslakGonder() }
   $k('#tHepsiSil').onclick = () => { if (!confirm(`${l.length} açıklama silinsin mi? Animasal'a gönderilmemişlerdi; silinince geri gelmez.`)) return; taslakYaz([]); k.remove(); ciz(); tost('Liste silindi; hiçbir şey gönderilmedi.') }
   k.querySelectorAll('[data-tsil]').forEach((b) => { b.onclick = () => { const t = l[+b.dataset.tsil]; taslakSil(t.plan, t.no); k.remove(); ciz(); taslakListesi(); tost(`${String(t.no || '').split(' ')[0]} listeden silindi; Animasal'a hiçbir şey gitmedi.`) } })
-  k.querySelectorAll('[data-tduz]').forEach((b) => { b.onclick = () => { const t = l[+b.dataset.tduz]; k.remove(); briefAc(t.plan || null, t) } })
+  k.querySelectorAll('[data-tduz]').forEach((b) => { b.onclick = () => { const t = l[+b.dataset.tduz]; k.remove(); t.plan ? briefAc(t.plan, t) : planListesiAc(t.no) } })
 }
+function gonderOnay(l) {
+  return new Promise((coz) => {
+    const yeni = l.filter((t) => !t.plan).length, deg = l.length - yeni
+    const k = pencere(`<h3>Göndermeden önce kontrol ettiniz mi?</h3>
+      <div>${yeni ? `<b>${yeni}</b> yeni plan` : ''}${yeni && deg ? ' ve ' : ''}${deg ? `<b>${deg}</b> açıklama değişikliği` : ''} Animasal'a gönderilecek.</div>
+      <div class="gecmis-liste">${[...l].sort(siraKarsilastir).map((t) => `<div class="gecmis-satir"><b>${esc(String(t.no || '').split(' ')[0])}${t.plan ? '' : ' · yeni'}</b><div>${esc(t.aciklama)}</div></div>`).join('')}</div>
+      <div class="gizli-not">Gönderilen yeni plan, üzerinde çalışılmaya başlanmadıysa sonradan “Planı sil” ile silinebilir.</div>
+      <div class="satir"><button class="btn" id="oGeri">Geri dön, kontrol edeyim</button><button class="btn ana" id="oEvet">Evet, kontrol ettim · gönder</button></div>`)
+    k.querySelector('#oGeri').onclick = () => { k.remove(); coz(false) }
+    k.querySelector('#oEvet').onclick = () => { k.remove(); coz(true) }
+    k.onclick = (e) => { if (e.target === k) { k.remove(); coz(false) } }
+  })
+}
+const noSayi = (x) => { const m = String(x || '').split(' ')[0].match(/(\d{1,4})([A-Z])?$/i); return m ? +m[1] : NaN }
+const siraKarsilastir = (a, b) => (noSayi(a.no) || 0) - (noSayi(b.no) || 0) || String(a.no).localeCompare(String(b.no), 'tr')
 async function taslakGonder() {
   const l = taslaklar()
   if (!l.length) return
+  if (!(await gonderOnay(l))) return
   const btn = document.querySelector('#taslakGonder'); if (btn) btn.disabled = true
   let tamam = 0; const kalan = []; let hata = ''
   for (const t of l) {
@@ -716,6 +736,78 @@ async function taslakGonder() {
   yukle()
 }
 window.addEventListener('beforeunload', (e) => { if (d.pid && taslaklar().length) { e.preventDefault(); e.returnValue = '' } })
+// 15.12 (Aytaç: "+ Plan ekle deyince sütunlu satırlı liste; numaralar post prod'un kalıbıyla otomatik sıralı; Enter yeni satır; en sonda Onayla ve gönder,
+// göndermeden önce kontrol ettiniz mi uyarısı"). Satırlar yazıldıkça bu tarayıcıdaki gönderilmemiş listeye kaydedilir (kapatınca kaybolmaz).
+function sonrakiNo() {
+  const nolar = [...(d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => noSayi(p.no)),
+    ...taslaklar().filter((t) => !t.plan).map((t) => noSayi(t.no))].filter((n) => n > 0)
+  return (nolar.length ? Math.max(...nolar) : 0) + 1
+}
+const noYaz = (n) => d.sayfaAyar?.onEk ? kalipOrnekPP(d.sayfaAyar.onEk, n) : String(n).padStart(3, '0')
+function planListesiAc(odakNo) {
+  const varOlan = new Map((d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => [noSayi(p.no), p]))
+  let satirlar = taslaklar().filter((t) => !t.plan).sort(siraKarsilastir).map((t) => ({ no: t.no, aciklama: t.aciklama }))
+  if (!odakNo) satirlar.push({ no: noYaz(sonrakiNo()), aciklama: '' })
+  const k = pencere(`<h3>Yeni planlar${d.bolum != null ? ' · Bölüm ' + d.bolum : ''}</h3>
+    <div class="gizli-not">Her satıra bir plan yazın. Açıklamada <b>Enter</b> yeni satır açar, numara kendiliğinden sıradakidir (değiştirebilirsiniz). Yazdıklarınız bu tarayıcıda saklanır; “Onayla ve gönder” deyince Animasal'a tek seferde gider. Görüntüleri her zamanki gibi WeTransfer linkiyle gönderin; dosya adı bu numarayla başlasın.</div>
+    <div class="liste-kap"><table class="liste-tablo"><thead><tr><th>#</th><th>Plan no</th><th>Açıklama</th><th></th></tr></thead><tbody id="lGovde"></tbody></table></div>
+    <div class="satir"><button class="btn" id="lEkle">+ Satır ekle</button><span class="gizli-not" id="lSay" style="margin-right:auto"></span><button class="btn" id="lKapat">Kapat (liste saklanır)</button><button class="btn ana" id="lGonder">Onayla ve gönder</button></div>`)
+  k.querySelector('.pencere').classList.add('genis')
+  k.onclick = null
+  const $k = (x) => k.querySelector(x)
+  const kaydet = () => {
+    const dolu = satirlar.map((r) => ({ no: buyuk(String(r.no || '').trim()), aciklama: buyuk(String(r.aciklama || '').trim()) })).filter((r) => r.no && r.aciklama)
+    const eski = taslaklar().filter((t) => t.plan)
+    taslakYaz([...eski, ...dolu.map((r) => ({ plan: null, no: r.no, aciklama: r.aciklama, eski: '', zaman: new Date().toISOString() }))])
+    const tumu = taslaklar().length
+    $k('#lSay').textContent = `${dolu.length} yeni plan listede${tumu > dolu.length ? ` · ${tumu - dolu.length} açıklama değişikliği de bekliyor` : ''}`
+    $k('#lGonder').textContent = `Onayla ve gönder (${tumu})`; $k('#lGonder').disabled = !tumu
+  }
+  const uyari = (r) => {
+    const no = buyuk(String(r.no || '').trim())
+    if (!no) return ''
+    if (satirlar.filter((x) => buyuk(String(x.no || '').trim()) === no).length > 1) return 'Bu numara listede iki kez var'
+    const v = varOlan.get(noSayi(no))
+    return v ? `${String(v.no).split(' ')[0]} zaten var: gönderince onun açıklaması bu metinle değişir` : ''
+  }
+  const ciz2 = (odak) => {
+    $k('#lGovde').innerHTML = satirlar.map((r, i) => `<tr><td class="sira">${i + 1}</td><td><input class="buyuk-yaz l-no" data-i="${i}" value="${esc(r.no)}"></td><td><input class="buyuk-yaz l-ac" data-i="${i}" value="${esc(r.aciklama)}" placeholder="açıklama"><small class="l-uyari" data-u="${i}">${esc(uyari(r))}</small></td><td><button class="btn kucuk" data-lsil="${i}" title="Satırı siler; Animasal'a hiçbir şey gitmez">Sil</button></td></tr>`).join('')
+    k.querySelectorAll('.l-no').forEach((x) => {
+      x.oninput = () => { satirlar[+x.dataset.i].no = x.value; k.querySelectorAll('.l-uyari').forEach((u) => { u.textContent = uyari(satirlar[+u.dataset.u]) }); kaydet() }
+      x.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); k.querySelector(`.l-ac[data-i="${x.dataset.i}"]`).focus() } }
+    })
+    k.querySelectorAll('.l-ac').forEach((x) => {
+      x.oninput = () => { satirlar[+x.dataset.i].aciklama = x.value; kaydet() }
+      x.onkeydown = (e) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        const i = +x.dataset.i
+        if (i < satirlar.length - 1) return k.querySelector(`.l-ac[data-i="${i + 1}"]`).focus()
+        if (!x.value.trim()) return
+        yeniSatir()
+      }
+    })
+    k.querySelectorAll('[data-lsil]').forEach((b) => { b.onclick = () => { satirlar.splice(+b.dataset.lsil, 1); if (!satirlar.length) satirlar.push({ no: noYaz(sonrakiNo()), aciklama: '' }); ciz2(); kaydet() } })
+    const hedef = odak != null ? k.querySelector(`.l-ac[data-i="${odak}"]`) : null
+    if (hedef) { hedef.focus(); hedef.setSelectionRange(hedef.value.length, hedef.value.length) }
+  }
+  const yeniSatir = () => {
+    const sayilar = satirlar.map((r) => noSayi(r.no)).filter((n) => n > 0)
+    const n = Math.max(sonrakiNo(), ...(sayilar.length ? [Math.max(...sayilar) + 1] : [1]))
+    satirlar.push({ no: noYaz(n), aciklama: '' }); ciz2(satirlar.length - 1)
+    $k('.liste-kap').scrollTop = 1e6
+  }
+  $k('#lEkle').onclick = yeniSatir
+  $k('#lKapat').onclick = () => { kaydet(); k.remove(); ciz() }
+  $k('#lGonder').onclick = async () => {
+    kaydet()
+    const yarim = satirlar.filter((r) => (String(r.no || '').trim() && !String(r.aciklama || '').trim() && satirlar.length > 1) || (!String(r.no || '').trim() && String(r.aciklama || '').trim()))
+    if (yarim.filter((r) => String(r.aciklama || '').trim()).length) return tost('Numarası boş satır var; numarasını yazın ya da satırı silin.')
+    k.remove(); ciz(); await taslakGonder()
+  }
+  const oi = odakNo ? satirlar.findIndex((r) => r.no === odakNo) : satirlar.length - 1
+  ciz2(oi < 0 ? satirlar.length - 1 : oi); kaydet()
+}
 function briefAc(pid, taslakVar) {
   const pl = pid ? (d.proje?.planlar || []).find((x) => x.id === pid) : null
   const mevcut = String(pl?.aciklama || '').trim()
