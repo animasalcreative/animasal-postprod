@@ -810,7 +810,7 @@ function planListesiAc(odakNo) {
   ciz2(oi < 0 ? satirlar.length - 1 : oi); kaydet()
 }
 // 15.12 (Aytaç: "Açıklamayı değiştir'in yanında Düzelt de olmalı; yazım yanlışı düzeltmesi revizyona sebep olmamalı"):
-// küçük yazım düzeltmesi. Pipeline'da plan üzerinde çalışılmış olsa da onay beklemeden geçer, revize olmaz (ekibe yalnızca bilgi).
+// küçük yazım düzeltmesi. Pipeline'da plan üzerinde çalışılmış olsa da onay beklemeden geçer, revize olmaz; bildirim gitmez.
 // Büyük değişiklik düzeltme sayılmaz (Pipeline'da da aynı ölçü, data/ppBrief.js yazimDuzeltmesiMi).
 const sadeMetin = (x) => buyuk(String(x || '')).replace(/\s+/g, ' ').trim()
 function mesafe(a, b) {
@@ -854,7 +854,7 @@ function briefAc(pid, taslakVar, mod) {
 }
 function duzeltAc(pl, mevcut, ts) {
   const k = pencere(`<h3>${esc(String(pl.no).split(' ')[0])} · yazımı düzelt</h3>
-    <div class="gizli-not">Yalnızca yazım yanlışları için (harf hatası, eksik / fazla harf). Plan üzerinde çalışılıyor olsa bile REVİZE olmaz, Animasal'ın onayını beklemez; ekibe yalnızca bilgi gider. İşin anlamı değişiyorsa “Açıklamayı değiştir”i kullanın.</div>
+    <div class="gizli-not">Yalnızca yazım yanlışları için (harf hatası, eksik / fazla harf). Plan üzerinde çalışılıyor olsa bile REVİZE olmaz, Animasal'ın onayını beklemez, kimseye bildirim gitmez. İşin anlamı değişiyorsa “Açıklamayı değiştir”i kullanın.</div>
     <div class="etiket-kucuk">Şu anki açıklama</div><div class="brief-oku">${esc(mevcut)}</div>
     <label>Düzeltilmiş hali<textarea id="dMetin" class="buyuk-yaz" rows="3">${esc(ts?.aciklama || mevcut)}</textarea></label>
     <small id="dUyari" class="l-uyari"></small>
