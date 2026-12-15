@@ -742,7 +742,19 @@ window.addEventListener('beforeunload', (e) => { if (d.pid && taslaklar().length
 // 15.12 (Aytaç, BİM dikey dizi: her film bir bölüm, filmin kendi bölümleri plan adında): listenin üstünde "Bölüm kodu" (KA) ve
 // "Bölüm no" (1) kutuları; numaralar KA_E01_P001, KA_E01_P002 … olur, bölüm no değişince P001'den başlar. Boşsa eski düzen (001 / kalıp).
 // Pipeline bu adlarda E parçasını plan numarasında tutar (E01_P001), E01 ve E02'nin planları karışmaz.
-const eParca = (x) => { const m = String(x || '').toUpperCase().match(/E(\d{1,3})[_-]?P(\d{1,4})([A-Z]?)/); return m ? { e: +m[1], p: +m[2], h: m[3] } : null }
+const eParca = (x) => { const m = String(x || '').toUpperCase().match(/E(\d{1,3})[_\s-]*P(\d{1,4})[_\s-]?([A-Z]?)$/); return m ? { e: +m[1], p: +m[2], h: m[3] } : null }
+// 15.12 (Aytaç: "001 yazarsa ya da alt tire yerine - koyarsa?"): yazılan numara tek biçime çevrilir: "kd e1 p1" → "KD_E01_P001",
+// "kd-p1" → "KD_P001", "1" → "001". Pipeline hepsini aynı okur; liste ve uyarılar da aynı plan sayar.
+function noBicimle(x) {
+  const t = buyuk(String(x || '').trim())
+  let m = t.match(/^(?:([A-Z0-9ÇĞİÖŞÜ]+)[_\s-]+)?E(\d{1,3})[_\s-]*P(\d{1,4})[_\s-]?([A-Z]?)$/)
+  if (m) return `${m[1] ? m[1] + '_' : ''}E${m[2].padStart(2, '0')}_P${m[3].padStart(3, '0')}${m[4] || ''}`
+  m = t.match(/^(?:([A-Z0-9ÇĞİÖŞÜ]+)[_\s-]+)?P(\d{1,4})[_\s-]?([A-Z]?)$/)
+  if (m) return `${m[1] ? m[1] + '_' : ''}P${m[2].padStart(3, '0')}${m[3] || ''}`
+  m = t.match(/^(\d{1,4})[_\s-]?([A-Z]?)$/)
+  if (m) return m[1].padStart(3, '0') + (m[2] || '')
+  return t
+}
 const noAnahtar = (x) => { const m = eParca(x); return m ? `E${m.e}|${m.p}${m.h}` : `|${noSayi(x)}` }
 const ekodAnahtar = () => `pp-ekod-${d.pid}-${d.bolum ?? 'x'}`
 // 15.12: bölümün adı varsa (Pipeline'da verilir, ör. "KAHVALTI MASASI") kod kutusu ilk açılışta adın baş harfleriyle dolar (KM)
@@ -778,7 +790,7 @@ function planListesiAc(odakNo) {
   k.onclick = null
   const $k = (x) => k.querySelector(x)
   const kaydet = () => {
-    const dolu = satirlar.map((r) => ({ no: buyuk(String(r.no || '').trim()), aciklama: buyuk(String(r.aciklama || '').trim()) })).filter((r) => r.no && r.aciklama)
+    const dolu = satirlar.map((r) => ({ no: noBicimle(r.no), aciklama: buyuk(String(r.aciklama || '').trim()) })).filter((r) => r.no && r.aciklama)
     const eski = taslaklar().filter((t) => t.plan)
     taslakYaz([...eski, ...dolu.map((r) => ({ plan: null, no: r.no, aciklama: r.aciklama, eski: '', zaman: new Date().toISOString() }))])
     const tumu = taslaklar().length
@@ -786,9 +798,10 @@ function planListesiAc(odakNo) {
     $k('#lGonder').textContent = `Onayla ve gönder (${tumu})`; $k('#lGonder').disabled = !tumu
   }
   const uyari = (r) => {
-    const no = buyuk(String(r.no || '').trim())
+    const no = noBicimle(r.no)
     if (!no) return ''
-    if (satirlar.filter((x) => buyuk(String(x.no || '').trim()) === no).length > 1) return 'Bu numara listede iki kez var'
+    const ayni = satirlar.filter((x) => x !== r && String(x.no || '').trim() && noAnahtar(noBicimle(x.no)) === noAnahtar(no))
+    if (ayni.length) return `Bu numara listede bir daha var (${noBicimle(ayni[0].no)}): Animasal ikisini aynı plan sayar`
     const v = varOlan.get(noAnahtar(no))
     return v ? `${String(v.no).split(' ')[0]} zaten var: gönderince onun açıklaması bu metinle değişir` : ''
   }
@@ -796,6 +809,7 @@ function planListesiAc(odakNo) {
     $k('#lGovde').innerHTML = satirlar.map((r, i) => `<tr><td class="sira">${i + 1}</td><td><input class="buyuk-yaz l-no" data-i="${i}" value="${esc(r.no)}"></td><td><input class="buyuk-yaz l-ac" data-i="${i}" value="${esc(r.aciklama)}" placeholder="açıklama"><small class="l-uyari" data-u="${i}">${esc(uyari(r))}</small></td><td><button class="btn kucuk" data-lsil="${i}" title="Satırı siler; Animasal'a hiçbir şey gitmez">Sil</button></td></tr>`).join('')
     k.querySelectorAll('.l-no').forEach((x) => {
       x.oninput = () => { satirlar[+x.dataset.i].no = x.value; k.querySelectorAll('.l-uyari').forEach((u) => { u.textContent = uyari(satirlar[+u.dataset.u]) }); kaydet() }
+      x.onblur = () => { const v = noBicimle(x.value); if (v && v !== x.value) { x.value = v; satirlar[+x.dataset.i].no = v; kaydet() } } // çıkınca tek biçim
       x.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); k.querySelector(`.l-ac[data-i="${x.dataset.i}"]`).focus() } }
     })
     k.querySelectorAll('.l-ac').forEach((x) => {
