@@ -759,7 +759,9 @@ function sonrakiNo(ek = ekodOku()) {
   return (nolar.length ? Math.max(...nolar) : 0) + 1
 }
 const noYaz = (n, ek = ekodOku()) => {
-  if (+ek.e) return `${ek.kod ? buyuk(ek.kod).replace(/[^A-Z0-9ÇĞİÖŞÜ]+/g, '') + '_' : ''}E${String(+ek.e).padStart(2, '0')}_P${String(n).padStart(3, '0')}`
+  const kod = ek.kod ? buyuk(ek.kod).replace(/[^A-Z0-9ÇĞİÖŞÜ]+/g, '') : ''
+  if (+ek.e) return `${kod ? kod + '_' : ''}E${String(+ek.e).padStart(2, '0')}_P${String(n).padStart(3, '0')}`
+  if (kod) return `${kod}_P${String(n).padStart(3, '0')}` // 15.12 (Aytaç): bölüm no yazılmazsa KD_P001
   return d.sayfaAyar?.onEk ? kalipOrnekPP(d.sayfaAyar.onEk, n) : String(n).padStart(3, '0')
 }
 function planListesiAc(odakNo) {
@@ -811,7 +813,7 @@ function planListesiAc(odakNo) {
     const hedef = odak != null ? k.querySelector(`.l-ac[data-i="${odak}"]`) : null
     if (hedef) { hedef.focus(); hedef.setSelectionRange(hedef.value.length, hedef.value.length) }
   }
-  const ornekYaz = () => { $k('#lOrnek').textContent = +ek.e ? `Plan numaraları: ${noYaz(1, ek)}, ${noYaz(2, ek)} …` : 'Bölüm no boşsa numaralar 001, 002 … gider. Filmin bölümleri ayrı numaralanacaksa bölüm no yazın.' }
+  const ornekYaz = () => { const n = sonrakiNoListe(); $k('#lOrnek').textContent = +ek.e ? `Sıradaki numaralar: ${noYaz(n, ek)}, ${noYaz(n + 1, ek)} …` : (ek.kod ? `Sıradaki numaralar: ${noYaz(n, ek)}, ${noYaz(n + 1, ek)} … (bölüm no yazılırsa ${buyuk(ek.kod)}_E01_P001 …)` : `Kod ve bölüm no boşsa numaralar ${noYaz(n, ek)}, ${noYaz(n + 1, ek)} … gider.`) }
   const ekDegisti = () => {
     ek = { kod: buyuk($k('#lKod').value.trim()), e: $k('#lE').value ? String(Math.max(1, +$k('#lE').value)) : '' }
     ekodYaz(ek); ornekYaz()
