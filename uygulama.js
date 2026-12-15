@@ -720,7 +720,7 @@ function gonderOnay(l) {
   })
 }
 const noSayi = (x) => { const m = String(x || '').split(' ')[0].match(/(\d{1,4})([A-Z])?$/i); return m ? +m[1] : NaN }
-const siraKarsilastir = (a, b) => (noSayi(a.no) || 0) - (noSayi(b.no) || 0) || String(a.no).localeCompare(String(b.no), 'tr')
+const siraKarsilastir = (a, b) => { const x = eParca(a.no), y = eParca(b.no); return (x?.e || 0) - (y?.e || 0) || (x ? x.p : noSayi(a.no) || 0) - (y ? y.p : noSayi(b.no) || 0) || String(a.no).localeCompare(String(b.no), 'tr') }
 async function taslakGonder() {
   const l = taslaklar()
   if (!l.length) return
@@ -739,18 +739,34 @@ async function taslakGonder() {
 window.addEventListener('beforeunload', (e) => { if (d.pid && taslaklar().length) { e.preventDefault(); e.returnValue = '' } })
 // 15.12 (Aytaç: "+ Plan ekle deyince sütunlu satırlı liste; numaralar post prod'un kalıbıyla otomatik sıralı; Enter yeni satır; en sonda Onayla ve gönder,
 // göndermeden önce kontrol ettiniz mi uyarısı"). Satırlar yazıldıkça bu tarayıcıdaki gönderilmemiş listeye kaydedilir (kapatınca kaybolmaz).
-function sonrakiNo() {
-  const nolar = [...(d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => noSayi(p.no)),
-    ...taslaklar().filter((t) => !t.plan).map((t) => noSayi(t.no))].filter((n) => n > 0)
+// 15.12 (Aytaç, BİM dikey dizi: her film bir bölüm, filmin kendi bölümleri plan adında): listenin üstünde "Bölüm kodu" (KA) ve
+// "Bölüm no" (1) kutuları; numaralar KA_E01_P001, KA_E01_P002 … olur, bölüm no değişince P001'den başlar. Boşsa eski düzen (001 / kalıp).
+// Pipeline bu adlarda E parçasını plan numarasında tutar (E01_P001), E01 ve E02'nin planları karışmaz.
+const eParca = (x) => { const m = String(x || '').toUpperCase().match(/E(\d{1,3})[_-]?P(\d{1,4})([A-Z]?)/); return m ? { e: +m[1], p: +m[2], h: m[3] } : null }
+const noAnahtar = (x) => { const m = eParca(x); return m ? `E${m.e}|${m.p}${m.h}` : `|${noSayi(x)}` }
+const ekodAnahtar = () => `pp-ekod-${d.pid}-${d.bolum ?? 'x'}`
+const ekodOku = () => { try { return JSON.parse(al(ekodAnahtar()) || 'null') || { kod: '', e: '' } } catch { return { kod: '', e: '' } } }
+const ekodYaz = (x) => { try { localStorage.setItem(ekodAnahtar(), JSON.stringify(x)) } catch { /* yazılamadı */ } }
+function sonrakiNo(ek = ekodOku()) {
+  const e = +ek.e || 0
+  const nolar = [...(d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => p.no),
+    ...taslaklar().filter((t) => !t.plan).map((t) => t.no),
+    ...(d.proje?.istekler || []).filter((i) => i.tur === 'brief' && !i.plan && (i.bolum ?? null) === (d.bolum ?? null) && ['yeni', 'isleniyor'].includes(i.durum)).map((i) => i.veri?.no)] // gönderilmiş, Pipeline'ın henüz açmadığı
+    .map((n) => { const m = eParca(n); return e ? (m && m.e === e ? m.p : 0) : (m ? 0 : noSayi(n)) }).filter((n) => n > 0)
   return (nolar.length ? Math.max(...nolar) : 0) + 1
 }
-const noYaz = (n) => d.sayfaAyar?.onEk ? kalipOrnekPP(d.sayfaAyar.onEk, n) : String(n).padStart(3, '0')
+const noYaz = (n, ek = ekodOku()) => {
+  if (+ek.e) return `${ek.kod ? buyuk(ek.kod).replace(/[^A-Z0-9ÇĞİÖŞÜ]+/g, '') + '_' : ''}E${String(+ek.e).padStart(2, '0')}_P${String(n).padStart(3, '0')}`
+  return d.sayfaAyar?.onEk ? kalipOrnekPP(d.sayfaAyar.onEk, n) : String(n).padStart(3, '0')
+}
 function planListesiAc(odakNo) {
-  const varOlan = new Map((d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => [noSayi(p.no), p]))
+  const varOlan = new Map((d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => [noAnahtar(p.no), p]))
+  let ek = ekodOku()
   let satirlar = taslaklar().filter((t) => !t.plan).sort(siraKarsilastir).map((t) => ({ no: t.no, aciklama: t.aciklama }))
-  if (!odakNo) satirlar.push({ no: noYaz(sonrakiNo()), aciklama: '' })
+  if (!odakNo) satirlar.push({ no: noYaz(sonrakiNo(ek), ek), aciklama: '' })
   const k = pencere(`<h3>Yeni planlar${d.bolum != null ? ' · Bölüm ' + d.bolum : ''}</h3>
     <div class="gizli-not">Her satıra bir plan yazın. Açıklamada <b>Enter</b> yeni satır açar, numara kendiliğinden sıradakidir (değiştirebilirsiniz). Yazdıklarınız bu tarayıcıda saklanır; “Onayla ve gönder” deyince Animasal'a tek seferde gider. Görüntüleri her zamanki gibi WeTransfer linkiyle gönderin; dosya adı bu numarayla başlasın.</div>
+    <div class="ekod-satir"><label>Bölüm kodu<input id="lKod" class="buyuk-yaz" value="${esc(ek.kod || '')}" placeholder="ör. KA" maxlength="12"></label><label>Bölüm no<input id="lE" type="number" min="1" max="999" value="${esc(ek.e || '')}" placeholder="ör. 1"></label><span class="gizli-not" id="lOrnek"></span></div>
     <div class="liste-kap"><table class="liste-tablo"><thead><tr><th>#</th><th>Plan no</th><th>Açıklama</th><th></th></tr></thead><tbody id="lGovde"></tbody></table></div>
     <div class="satir"><button class="btn" id="lEkle">+ Satır ekle</button><span class="gizli-not" id="lSay" style="margin-right:auto"></span><button class="btn" id="lKapat">Kapat (liste saklanır)</button><button class="btn ana" id="lGonder">Onayla ve gönder</button></div>`)
   k.querySelector('.pencere').classList.add('genis')
@@ -768,7 +784,7 @@ function planListesiAc(odakNo) {
     const no = buyuk(String(r.no || '').trim())
     if (!no) return ''
     if (satirlar.filter((x) => buyuk(String(x.no || '').trim()) === no).length > 1) return 'Bu numara listede iki kez var'
-    const v = varOlan.get(noSayi(no))
+    const v = varOlan.get(noAnahtar(no))
     return v ? `${String(v.no).split(' ')[0]} zaten var: gönderince onun açıklaması bu metinle değişir` : ''
   }
   const ciz2 = (odak) => {
@@ -788,14 +804,26 @@ function planListesiAc(odakNo) {
         yeniSatir()
       }
     })
-    k.querySelectorAll('[data-lsil]').forEach((b) => { b.onclick = () => { satirlar.splice(+b.dataset.lsil, 1); if (!satirlar.length) satirlar.push({ no: noYaz(sonrakiNo()), aciklama: '' }); ciz2(); kaydet() } })
+    k.querySelectorAll('[data-lsil]').forEach((b) => { b.onclick = () => { satirlar.splice(+b.dataset.lsil, 1); if (!satirlar.length) satirlar.push({ no: noYaz(sonrakiNo(ek), ek), aciklama: '' }); ciz2(); kaydet() } })
     const hedef = odak != null ? k.querySelector(`.l-ac[data-i="${odak}"]`) : null
     if (hedef) { hedef.focus(); hedef.setSelectionRange(hedef.value.length, hedef.value.length) }
   }
+  const ornekYaz = () => { $k('#lOrnek').textContent = +ek.e ? `Plan numaraları: ${noYaz(1, ek)}, ${noYaz(2, ek)} …` : 'Bölüm no boşsa numaralar 001, 002 … gider. Filmin bölümleri ayrı numaralanacaksa bölüm no yazın.' }
+  const ekDegisti = () => {
+    ek = { kod: buyuk($k('#lKod').value.trim()), e: $k('#lE').value ? String(Math.max(1, +$k('#lE').value)) : '' }
+    ekodYaz(ek); ornekYaz()
+    const son = satirlar[satirlar.length - 1]
+    if (son && !String(son.aciklama || '').trim()) { son.no = noYaz(sonrakiNoListe(), ek); ciz2(); kaydet() } // boş son satır yeni koda göre yeniden numaralanır
+  }
+  const sonrakiNoListe = () => {
+    const e = +ek.e || 0
+    const sayilar = satirlar.filter((r) => String(r.aciklama || '').trim()).map((r) => { const m = eParca(r.no); return e ? (m && m.e === e ? m.p : 0) : (m ? 0 : noSayi(r.no)) }).filter((n) => n > 0)
+    return Math.max(sonrakiNo(ek), ...(sayilar.length ? [Math.max(...sayilar) + 1] : [1]))
+  }
+  $k('#lKod').oninput = ekDegisti; $k('#lE').oninput = ekDegisti
+  ornekYaz()
   const yeniSatir = () => {
-    const sayilar = satirlar.map((r) => noSayi(r.no)).filter((n) => n > 0)
-    const n = Math.max(sonrakiNo(), ...(sayilar.length ? [Math.max(...sayilar) + 1] : [1]))
-    satirlar.push({ no: noYaz(n), aciklama: '' }); ciz2(satirlar.length - 1)
+    satirlar.push({ no: noYaz(sonrakiNoListe(), ek), aciklama: '' }); ciz2(satirlar.length - 1)
     $k('.liste-kap').scrollTop = 1e6
   }
   $k('#lEkle').onclick = yeniSatir
