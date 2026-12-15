@@ -683,9 +683,16 @@ function formGerekirseAc() {
   if (document.querySelector('.perde')) return
   formAc()
 }
+// 15.12 (Aytaç): selamlama proje adıyla, her kelimenin baş harfi büyük ("GULLER V GUNAHLAR" → "Guller V Gunahlar")
+const basHarfler = (s) => String(s || '').toLocaleLowerCase('tr').replace(/(^|[\s\-_/·])(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('tr'))
+// 15.12 (Aytaç): teslim biçimi hazır seçeneklerden; listede yoksa "Diğer" ile elle yazılır
+const CODECLER = ['ProRes 4444', 'ProRes 4444 XQ', 'ProRes 422 HQ', 'ProRes 422', 'DNxHR 444', 'DNxHR HQX', 'DNxHR HQ', 'DNxHD 185', 'H.264', 'H.265 (HEVC)', 'EXR dizisi', 'DPX dizisi', 'PNG dizisi']
+const COZUNURLUKLER = ['Gönderdiğimiz görüntüyle aynı', '1920×1080 (HD)', '3840×2160 (UHD 4K)', '4096×2160 (DCI 4K)', '2048×1080 (DCI 2K)', '1080×1920 (dikey 9:16)', '1080×1350 (4:5)', '1080×1080 (kare)']
+const secimKutusu = (id, liste) => `<select id="${id}"><option value="">seçilmedi</option>${liste.map((x) => `<option>${esc(x)}</option>`).join('')}<option value="diger">Diğer (kendim yazayım)</option></select><input id="${id}Diger" placeholder="yazın" hidden>`
+const secimDegeri = (k, id) => { const v = k.querySelector('#' + id).value; return v === 'diger' ? k.querySelector('#' + id + 'Diger').value.trim() : v }
 function formAc() {
   const bolumlu = (d.proje?.bolumler || []).length > 0
-  const ekip = al('pp-kim') ? esc(al('pp-kim')) : esc(d.proje?.ad || '') + ' post prod'
+  const ekip = esc(basHarfler(d.proje?.ad || ''))
   const DUR = ['', 'ONAYLANDI', 'REVİZYON', 'EKSİK', 'İPTAL']
   const ornek = [['001', 'Duvardaki tabelayı silelim', 'ONAYLANDI', 'TESLİM EDİLDİ'], ['002', 'Telefon ekranına mesaj yerleştirelim', '', 'ÇALIŞILIYOR'], ['003', 'Plaka blur', 'REVİZYON', 'REVİZE']]
   const k = pencere(`<h3>Merhaba ${ekip} ekibi</h3>
@@ -704,35 +711,38 @@ function formAc() {
       <label>Animasal'ın yazacağı sütunun adı<input id="fSutun" value="ANIMASAL DURUM"></label>
     </fieldset>
     <fieldset class="soru"><legend>2. Plan adlarınız nasıl? <small>(boş bırakabilirsiniz)</small></legend>
-      <label>Plan adı kalıbı<input id="fOnEk" placeholder="ör. BD_0_KM_P{NNN}  ·  FIKRI_P{NNN}  ·  boş = 001, 002 …"></label>
+      <label>Plan adı kalıbı<input id="fOnEk" placeholder="ör. ABC_P{NNN}  ·  XYZ_P{NNN}  ·  boş = 001, 002 …"></label>
       <small id="fOrnek" class="gizli-not">{NNN} plan numarası${bolumlu ? ', {BLM} bölüm numarası' : ''}.</small>
     </fieldset>
     ${bolumlu ? `<fieldset class="soru"><legend>3. Bölümleri nasıl ayıracaksınız?</legend>
       <label class="secenek"><input type="radio" name="fB" value="link" checked> Her bölümün görüntüleri ayrı linkle gelir (bu sayfada bölüm sekmesinden) <b class="oner">Önerilen</b></label>
-      <label class="secenek"><input type="radio" name="fB" value="adda"> Dosya adında bölüm kodu var (ör. <code>INCI_BL51_VFX_P001</code>)</label></fieldset>` : ''}
+      <label class="secenek"><input type="radio" name="fB" value="adda"> Dosya adında bölüm kodu var (ör. <code>ABC_BL05_VFX_P001</code>)</label></fieldset>` : ''}
     <fieldset class="soru"><legend>${bolumlu ? '4' : '3'}. Revize ve onayları nereden vereceksiniz?</legend>
       <label class="secenek"><input type="radio" name="fR" value="sayfa" checked> Bu sayfadan (Onayla / Revize / Eksik; geçmişi burada kayıtlı) <b class="oner">Önerilen</b></label>
       <label class="secenek"><input type="radio" name="fR" value="sheet"> Sheet'teki durum sütunundan</label>
       <small class="gizli-not">Tek yer seçmeniz karışıklığı önler.</small></fieldset>
     <fieldset class="soru"><legend>İsteğe bağlı</legend>
-      <label>Teslim biçimi (codec, çözünürlük)<input id="fFormat" placeholder="ör. ProRes 4444, 1920×1080"></label>
+      <label>Teslim codec'i${secimKutusu('fCodec', CODECLER)}</label>
+      <label>Teslim çözünürlüğü${secimKutusu('fCoz', COZUNURLUKLER)}</label>
       <label>İletişim kişisi<input id="fIlet" placeholder="ad, telefon"></label></fieldset>
-    <div class="satir"><button class="btn" id="fSonra">Sonra yanıtlarım</button><button class="btn ana" id="fGon">Gönder</button></div>`)
+    <div class="satir"><button class="btn" id="fKapat">Kapat</button><button class="btn ana" id="fGon">Gönder</button></div>`)
   k.querySelector('.pencere').classList.add('genis')
   k.onclick = null // dışarı tıklamak kapatmasın
   const kaynak = () => k.querySelector('input[name="fK"]:checked').value
   const guncelle = () => {
     k.querySelector('#fKendi').hidden = kaynak() !== 'kendi'
+    for (const id of ['fCodec', 'fCoz']) k.querySelector('#' + id + 'Diger').hidden = k.querySelector('#' + id).value !== 'diger'
     const v = k.querySelector('#fOnEk').value.trim()
     k.querySelector('#fOrnek').textContent = v ? `Planlarınız şöyle görünecek: ${kalipOrnekPP(v, 1)}, ${kalipOrnekPP(v, 2)}, ${kalipOrnekPP(v, 3)}` : `{NNN} plan numarası${bolumlu ? ', {BLM} bölüm numarası' : ''}.`
   }
-  k.querySelectorAll('input').forEach((x) => { x.addEventListener('input', guncelle); x.addEventListener('change', guncelle) })
+  k.querySelectorAll('input, select').forEach((x) => { x.addEventListener('input', guncelle); x.addEventListener('change', guncelle) })
   guncelle()
-  k.querySelector('#fSonra').onclick = () => { sessionStorage.setItem('pp-form-sonra-' + d.pid, '1'); k.remove(); tost('Formu sayfanın üstündeki “Soruları yanıtla” ile sonra doldurabilirsiniz.') }
+  // 15.12 (Aytaç): "Sonra yanıtlarım" yerine "Kapat"; bu oturumda kendiliğinden yeniden açılmaz, sayfanın üstündeki "Soruları yanıtla" ile açılır
+  k.querySelector('#fKapat').onclick = () => { sessionStorage.setItem('pp-form-sonra-' + d.pid, '1'); k.remove(); tost('Form kapandı. Sayfanın üstündeki “Soruları yanıtla” ile istediğiniz zaman doldurabilirsiniz.') }
   k.querySelector('#fGon').onclick = async () => {
     const c = { briefKaynak: kaynak(), onEk: k.querySelector('#fOnEk').value.trim().toUpperCase() || null,
       bolumAyrimi: bolumlu ? k.querySelector('input[name="fB"]:checked').value : null, kararYeri: k.querySelector('input[name="fR"]:checked').value,
-      format: k.querySelector('#fFormat').value.trim() || null, iletisim: k.querySelector('#fIlet').value.trim() || null }
+      format: [secimDegeri(k, 'fCodec'), secimDegeri(k, 'fCoz')].filter(Boolean).join(', ') || null, iletisim: k.querySelector('#fIlet').value.trim() || null }
     if (c.briefKaynak === 'kendi') {
       c.sheetLink = k.querySelector('#fLink').value.trim()
       if (!/docs\.google\.com\/spreadsheets/.test(c.sheetLink)) return tost('Sheet linkini yapıştırın (docs.google.com/spreadsheets/…).')

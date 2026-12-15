@@ -114,7 +114,7 @@ tr.acil td:first-child{box-shadow:inset 3px 0 0 var(--acil)}
 .pencere{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:12px;max-width:480px;width:100%;padding:20px;display:grid;gap:12px}
 .pencere h3{font:800 18px var(--f-baslik);margin:0}
 .pencere label{display:grid;gap:4px;font-size:13px;color:var(--soluk)}
-.pencere input,.pencere textarea{background:var(--yuzey2);border:1px solid var(--cizgi);color:var(--yazi);border-radius:8px;padding:8px 10px;font:inherit}
+.pencere input,.pencere textarea,.pencere select{background:var(--yuzey2);border:1px solid var(--cizgi);color:var(--yazi);border-radius:8px;padding:8px 10px;font:inherit}
 .etki{background:var(--eks-z);border-radius:8px;padding:10px;font-size:13px}
 .satir{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .tost{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--yazi);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:13px;z-index:30;max-width:calc(100% - 32px)}
