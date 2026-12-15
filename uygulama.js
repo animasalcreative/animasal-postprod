@@ -774,7 +774,7 @@ const noYaz = (n, ek = ekodOku()) => {
   const kod = ek.kod ? buyuk(ek.kod).replace(/[^A-Z0-9ÇĞİÖŞÜ]+/g, '') : ''
   if (+ek.e) return `${kod ? kod + '_' : ''}E${String(+ek.e).padStart(2, '0')}_P${String(n).padStart(3, '0')}`
   if (kod) return `${kod}_P${String(n).padStart(3, '0')}` // 15.12 (Aytaç): bölüm no yazılmazsa KD_P001
-  return d.sayfaAyar?.onEk ? kalipOrnekPP(d.sayfaAyar.onEk, n) : String(n).padStart(3, '0')
+  return String(n).padStart(3, '0') // 15.12 (Aytaç: "001 yazıyorum yine de P001"): kod ve bölüm no boşsa düz 001; tanışma formundaki ad kalıbı listeyi etkilemez
 }
 function planListesiAc(odakNo) {
   const varOlan = new Map((d.proje?.planlar || []).filter((p) => (p.bolum ?? null) === (d.bolum ?? null) && !p.tanitim).map((p) => [noAnahtar(p.no), p]))
@@ -808,7 +808,7 @@ function planListesiAc(odakNo) {
   const ciz2 = (odak) => {
     $k('#lGovde').innerHTML = satirlar.map((r, i) => `<tr><td class="sira">${i + 1}</td><td><input class="buyuk-yaz l-no" data-i="${i}" value="${esc(r.no)}"></td><td><input class="buyuk-yaz l-ac" data-i="${i}" value="${esc(r.aciklama)}" placeholder="açıklama"><small class="l-uyari" data-u="${i}">${esc(uyari(r))}</small></td><td><button class="btn kucuk" data-lsil="${i}" title="Satırı siler; Animasal'a hiçbir şey gitmez">Sil</button></td></tr>`).join('')
     k.querySelectorAll('.l-no').forEach((x) => {
-      x.oninput = () => { satirlar[+x.dataset.i].no = x.value; k.querySelectorAll('.l-uyari').forEach((u) => { u.textContent = uyari(satirlar[+u.dataset.u]) }); kaydet() }
+      x.oninput = () => { satirlar[+x.dataset.i].no = x.value; satirlar[+x.dataset.i].elle = true; k.querySelectorAll('.l-uyari').forEach((u) => { u.textContent = uyari(satirlar[+u.dataset.u]) }); kaydet() }
       x.onblur = () => { const v = noBicimle(x.value); if (v && v !== x.value) { x.value = v; satirlar[+x.dataset.i].no = v; kaydet() } } // çıkınca tek biçim
       x.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); k.querySelector(`.l-ac[data-i="${x.dataset.i}"]`).focus() } }
     })
@@ -832,7 +832,7 @@ function planListesiAc(odakNo) {
     ek = { kod: buyuk($k('#lKod').value.trim()), e: $k('#lE').value ? String(Math.max(1, +$k('#lE').value)) : '' }
     ekodYaz(ek); ornekYaz()
     const son = satirlar[satirlar.length - 1]
-    if (son && !String(son.aciklama || '').trim()) { son.no = noYaz(sonrakiNoListe(), ek); ciz2(); kaydet() } // boş son satır yeni koda göre yeniden numaralanır
+    if (son && !son.elle && !String(son.aciklama || '').trim()) { son.no = noYaz(sonrakiNoListe(), ek); ciz2(); kaydet() } // boş son satır yeni koda göre yeniden numaralanır (elle yazılan numaraya dokunulmaz)
   }
   const sonrakiNoListe = () => {
     const e = +ek.e || 0
