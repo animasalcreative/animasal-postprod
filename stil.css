@@ -268,3 +268,15 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 .ekod-satir label{display:grid;gap:4px;font-size:12px;color:var(--soluk)}
 .ekod-satir input{width:120px}
 .ekod-satir .gizli-not{flex:1 1 240px}
+
+.tur-kat{position:fixed;inset:0;z-index:60}
+.tur-engel{position:absolute;inset:0}
+.tur-isik{position:fixed;border:3px solid;border-radius:10px;box-shadow:0 0 0 9999px rgb(8 14 22 / .62);pointer-events:none;transition:all .2s}
+.tur-balon{position:fixed;width:min(380px,calc(100vw - 16px));color:#fff;border-radius:10px;padding:16px 18px 12px;box-shadow:0 10px 30px rgb(0 0 0 / .45);display:grid;gap:12px;transition:left .2s,top .2s}
+.tur-ok{position:absolute;width:14px;height:14px;transform:rotate(45deg)}
+.tur-metin{font:700 16px/1.45 var(--f-baslik);position:relative}
+.tur-alt{display:flex;gap:6px;align-items:center;position:relative}
+.tur-say{margin-right:auto;font-size:12px;opacity:.85}
+.tur-btn{background:rgb(255 255 255 / .18);color:#fff;border:1px solid rgb(255 255 255 / .35);border-radius:7px;padding:5px 12px;font:600 13px inherit;cursor:pointer}
+.tur-btn.ana{background:#fff;color:#1a1f2b;border-color:#fff}
+.tur-btn:disabled{opacity:.4;cursor:default}

@@ -408,7 +408,7 @@ function ciz() {
   $('#kok').innerHTML = `
   <header class="ust"><div class="dis"><img class="logo" alt="Animasal" src="logo.png"><div class="marka">Animasal <small>Post prod paneli</small></div>
     <div class="proje"><select id="proje" aria-label="Proje">${d.giris.projeler.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${esc(p.ad)}</option>`).join('')}</select>
-    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="${d.ses ? 'Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince ses çalar (sekme arkadayken de). Kapatmak için basın.' : 'Ses kapalı. Açınca Animasal mesajında, sorusunda ve teslim linkinde ses çalar.'}">${d.ses ? '🔊 Ses açık' : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
+    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="${d.ses ? 'Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince ses çalar (sekme arkadayken de). Kapatmak için basın.' : 'Ses kapalı. Açınca Animasal mesajında, sorusunda ve teslim linkinde ses çalar.'}">${d.ses ? '🔊 Ses açık' : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="ppTur" title="Sayfanın nasıl kullanılacağını adım adım gösterir">❓ Nasıl kullanılır?</button><button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
@@ -526,6 +526,8 @@ function baglantilar() {
   document.querySelectorAll('[data-brief]').forEach((x) => { x.onclick = () => briefAc(x.dataset.brief, null, 'degistir') })
   document.querySelectorAll('[data-duzelt]').forEach((x) => { x.onclick = () => briefAc(x.dataset.duzelt, null, 'duzelt') })
   if ($('#planEkle')) $('#planEkle').onclick = () => planListesiAc()
+  if ($('#ppTur')) $('#ppTur').onclick = () => turBaslat()
+  turKendiliginden()
   document.querySelectorAll('[data-tduzno]').forEach((x) => { x.onclick = () => planListesiAc(x.dataset.tduzno) })
   document.querySelectorAll('[data-tsilno]').forEach((x) => { x.onclick = () => { taslakSil(null, x.dataset.tsilno); ciz(); tost(`${x.dataset.tsilno} listeden silindi; Animasal'a hiçbir şey gitmedi.`) } })
   if ($('#taslakGor')) $('#taslakGor').onclick = () => taslakListesi()
@@ -1002,4 +1004,92 @@ function formAc() {
     if (r.error) return tost('Gönderilemedi: ' + r.error.message)
     k.remove(); d.sayfaAyar = { ...(d.sayfaAyar || {}), kurulum: { cevap: c } }; tost("Teşekkürler! Cevaplarınız Animasal'a iletildi."); ciz()
   }
+}
+
+// 15.12 (Aytaç: "böyle bir kullanım kılavuzu hazırlasan ne güzel olur" → sayfanın içinde tur):
+// sayfadaki gerçek kutuların üstünde renkli balonlar, adım adım (İleri / Geri / Kapat, ← → Esc).
+// İlk girişte bu tarayıcıda bir kez kendiliğinden açılır; sonra üst şeritteki "Nasıl kullanılır?" ile.
+// Tur hiçbir şeyi değiştirmez: plan listesini yalnızca göstermek için açar, sonunda kapatır (boş satır kaydedilmez).
+const TUR_RENK = ['#f07c00', '#e5484d', '#c2185b', '#7b3fc4', '#0a9fb5', '#0d63c7', '#b8329f']
+function turAdimlari() {
+  const liste = () => { if (!$('#lKod') && $('#planEkle')) $('#planEkle').click() }
+  const listeKapat = () => { if ($('#lKapat')) $('#lKapat').click() }
+  const kartOf = (metin) => [...document.querySelectorAll('.kart h2')].find((h) => h.textContent.includes(metin))?.closest('.kart')
+  const planEkle = !!$('#planEkle')
+  return [
+    { hedef: () => $('.sekmeler'), hazirla: listeKapat, metin: 'Her bölüm burada bir sekme. Çalıştığınız bölümü seçin; turuncu olanlar devam eden bölümler.' },
+    planEkle && { hedef: () => $('#planEkle'), hazirla: listeKapat, metin: '+ Plan ekle: bölümün bütün planlarını sırayla girebilirsiniz. Enter\'a bastıkça yeni satır açılır, numara kendiliğinden sıradakidir.' },
+    planEkle && { hedef: () => $('#lKod'), hazirla: liste, metin: 'Bölüm kodunu girin (ör. GK). Plan numaraları bu kodla başlar: GK_001, GK_002 …' },
+    planEkle && { hedef: () => [$('#lE')?.closest('label'), $('#lOnek')?.closest('label')], hazirla: liste, metin: 'Bölüm no ve Ön ek isteğe bağlı. Gerek yoksa boş bırakın.' },
+    planEkle && { hedef: () => $('.l-ac'), hazirla: liste, metin: 'Açıklamayı buraya yazın ve Enter\'a basın: alta yeni satır açılır. Yanlış satırı yanındaki Sil ile silebilirsiniz.' },
+    planEkle && { hedef: () => $('#lGonder'), hazirla: liste, metin: 'Bütün planlar bitince Onayla ve gönder: liste Animasal\'a tek seferde gelir. O zamana kadar yazdıklarınız bu tarayıcıda saklanır.' },
+    { hedef: () => $('#linkForm'), hazirla: listeKapat, metin: 'Görüntüleri WeTransfer\'e yükleyin, linkini buraya yapıştırıp Ekle\'ye basın. Link doğrudan Animasal\'a gelir. Dosya adları plan numarasıyla başlasın.' },
+    { hedef: () => $('.karar') || $('#kalanlar')?.closest('.kart')?.querySelector('thead'), hazirla: listeKapat, metin: 'Animasal bir planı gönderince durumu "Onayınızı bekliyor" olur. Satırdan Onayla, Revize (notunuzla) ya da Eksik deyin. ACİL ile planı öne aldırabilirsiniz.' },
+    { hedef: () => $('#kalanlar'), hazirla: listeKapat, metin: 'Revize ve eksiklerinizi işaretledikten sonra Kalanları onayla: onayınızı bekleyen bütün planlar tek tıkla onaylanır.' },
+    { hedef: () => kartOf('Animasal teslimleri'), hazirla: listeKapat, metin: 'Bizim gönderdiğimiz teslim linkleri burada. İndirdikten sonra "indirildi" kutusunu işaretleyin.' },
+    { hedef: () => (d.mpKapali ? $('#mpAcKapa') : $('#mpForm')), hazirla: listeKapat, metin: 'Buradan yazdıklarınızı anında görürüz; WhatsApp\'a gerek yok. Enter gönderir, Shift+Enter yeni satır. Ortak hesapta "Yazan" kutusuna adınızı yazın.' },
+    { hedef: () => $('#ppTur'), hazirla: listeKapat, metin: 'Bu kılavuzu istediğiniz zaman buradan yeniden açabilirsiniz.' }
+  ].filter(Boolean)
+}
+function turBaslat() {
+  document.querySelectorAll('.tur-kat').forEach((x) => x.remove())
+  const adimlar = turAdimlari()
+  let i = 0
+  const kat = document.createElement('div'); kat.className = 'tur-kat'
+  kat.innerHTML = '<div class="tur-engel"></div><div class="tur-isik"></div><div class="tur-balon"><div class="tur-ok"></div><div class="tur-metin"></div><div class="tur-alt"><span class="tur-say"></span><button class="tur-btn" data-t="kapat">Kapat</button><button class="tur-btn" data-t="geri">Geri</button><button class="tur-btn ana" data-t="ileri">İleri</button></div></div>'
+  document.body.appendChild(kat)
+  const isik = kat.querySelector('.tur-isik'), balon = kat.querySelector('.tur-balon'), ok = kat.querySelector('.tur-ok')
+  const kutu = () => {
+    let h = adimlar[i].hedef(); h = (Array.isArray(h) ? h : [h]).filter(Boolean)
+    if (!h.length) return null
+    const r = h.map((x) => x.getBoundingClientRect())
+    return { l: Math.min(...r.map((x) => x.left)), t: Math.min(...r.map((x) => x.top)), r: Math.max(...r.map((x) => x.right)), b: Math.max(...r.map((x) => x.bottom)), el: h[0] }
+  }
+  const yerlestir = () => {
+    if (!kat.isConnected) return
+    const k = kutu(), p = 6, W = innerWidth, H = innerHeight
+    const renk = TUR_RENK[i % TUR_RENK.length]
+    balon.style.background = renk; ok.style.background = renk
+    if (!k) { isik.style.display = 'none'; ok.style.display = 'none'; balon.style.left = (W - balon.offsetWidth) / 2 + 'px'; balon.style.top = (H - balon.offsetHeight) / 2 + 'px'; return }
+    isik.style.display = ''; ok.style.display = ''
+    Object.assign(isik.style, { left: k.l - p + 'px', top: k.t - p + 'px', width: k.r - k.l + 2 * p + 'px', height: k.b - k.t + 2 * p + 'px', borderColor: renk })
+    const bw = balon.offsetWidth, bh = balon.offsetHeight, ort = (k.l + k.r) / 2
+    const alta = H - k.b > bh + 30 || k.t < bh + 30
+    const top = alta ? Math.min(k.b + p + 16, H - bh - 8) : Math.max(8, k.t - p - 16 - bh)
+    const left = Math.max(8, Math.min(W - bw - 8, ort - bw / 2))
+    balon.style.left = left + 'px'; balon.style.top = top + 'px'
+    ok.style.left = Math.max(14, Math.min(bw - 28, ort - left - 7)) + 'px'
+    ok.style.top = alta ? '-7px' : bh - 7 + 'px'
+  }
+  const goster = () => {
+    const a = adimlar[i]
+    try { a.hazirla?.() } catch (e) {}
+    setTimeout(() => {
+      kat.querySelector('.tur-metin').textContent = a.metin
+      kat.querySelector('.tur-say').textContent = `${i + 1} / ${adimlar.length}`
+      kat.querySelector('[data-t="geri"]').disabled = i === 0
+      kat.querySelector('[data-t="ileri"]').textContent = i === adimlar.length - 1 ? 'Bitti' : 'İleri'
+      const k = kutu(); if (k) k.el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      yerlestir()
+    }, 60)
+  }
+  const bitir = () => { kat.remove(); clearInterval(zam); removeEventListener('resize', yerlestir); removeEventListener('keydown', tus, true); if ($('#lKapat')) $('#lKapat').click(); sakla(turAnahtari(), '1') }
+  const git = (n) => { if (n < 0) return; if (n >= adimlar.length) return bitir(); i = n; goster() }
+  const tus = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bitir() } else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); git(i + 1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); git(i - 1) } }
+  kat.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => (b.dataset.t === 'kapat' ? bitir() : git(i + (b.dataset.t === 'ileri' ? 1 : -1))) })
+  addEventListener('resize', yerlestir); addEventListener('keydown', tus, true)
+  const zam = setInterval(yerlestir, 400) // sayfa 30 sn'de bir yeniden çizilince de balon yerinde kalsın
+  goster()
+}
+const turAnahtari = () => 'pp-tur-gordu-' + (d.giris?.eposta || '')
+let turBekliyor = false
+function turKendiliginden() {
+  if (turBekliyor || al(turAnahtari())) return
+  turBekliyor = true
+  const dene = (n) => setTimeout(() => {
+    if (al(turAnahtari()) || document.querySelector('.tur-kat')) return
+    if (document.querySelector('.perde') && n < 120) return dene(n + 1) // tanışma formu ya da başka pencere açıksa kapanınca
+    if (!document.querySelector('.perde')) turBaslat()
+  }, 1500)
+  dene(0)
 }
