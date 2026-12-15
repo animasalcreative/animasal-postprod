@@ -412,7 +412,7 @@ function ciz() {
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
-      <div class="kart ozet"><div class="ozet-ust"><div><h1>${esc(P.ad)}${b.no != null ? ' · Bölüm ' + b.no : ''}${d.gorunum === 'tanitim' ? ' · Tanıtım' : ''}</h1><div class="alt">Bağlı planlar ana planla tek sayılır · Animasal'ın iptal ettiği planlar onaylanmış sayılır</div></div>
+      <div class="kart ozet"><div class="ozet-ust"><div><h1>${esc(P.ad)}${b.no != null ? ' · ' + esc(b.ad || 'Bölüm ' + b.no) : ''}${d.gorunum === 'tanitim' ? ' · Tanıtım' : ''}</h1><div class="alt">Bağlı planlar ana planla tek sayılır · Animasal'ın iptal ettiği planlar onaylanmış sayılır</div></div>
         <div class="teslim"><div><div class="etiket">Teslim tarihi</div><div class="tarih">${b.teslimEdildi ? 'Teslim edildi' : tarih(b.teslim)}</div></div>${!b.teslimEdildi && P.ayar.tarihDegistir ? `<button class="btn" id="tarihDegis">${(P.istekler || []).some((i) => i.tur === 'teslim-tarihi' && i.bolum === d.bolum && ['yeni', 'ortak', 'karsi'].includes(i.durum)) ? 'Tarih isteğiniz iletildi' : 'Tarihi değiştir'}</button>` : ''}</div></div>
         <div class="ozet-orta"><div class="sayilar">${kutu('toplam', 'Toplam plan')}${kutu('gon', 'Onayınızı bekliyor')}${c.oniz ? kutu('oniz', 'Önizlemede') : ''}${kutu('ok', 'Onaylandı')}${kutu('rev', 'Revizede')}${kutu('eks', 'Eksik')}${kutu('kalan', "Animasal'da")}</div>${bildirimPaneli()}</div>
         <div class="cubuk" aria-hidden="true">${parca(c.ok, '--ok')}${parca(c.gon, '--gon')}${parca(c.oniz, '--oniz')}${parca(c.rev, '--rev')}${parca(c.eks, '--eks')}${parca(c.kalan, '--sira-z')}</div>
@@ -745,7 +745,10 @@ window.addEventListener('beforeunload', (e) => { if (d.pid && taslaklar().length
 const eParca = (x) => { const m = String(x || '').toUpperCase().match(/E(\d{1,3})[_-]?P(\d{1,4})([A-Z]?)/); return m ? { e: +m[1], p: +m[2], h: m[3] } : null }
 const noAnahtar = (x) => { const m = eParca(x); return m ? `E${m.e}|${m.p}${m.h}` : `|${noSayi(x)}` }
 const ekodAnahtar = () => `pp-ekod-${d.pid}-${d.bolum ?? 'x'}`
-const ekodOku = () => { try { return JSON.parse(al(ekodAnahtar()) || 'null') || { kod: '', e: '' } } catch { return { kod: '', e: '' } } }
+// 15.12: bölümün adı varsa (Pipeline'da verilir, ör. "KAHVALTI MASASI") kod kutusu ilk açılışta adın baş harfleriyle dolar (KM)
+const bolumAdiPP = () => String((d.proje?.bolumler || []).find((x) => x.no === d.bolum)?.ad || '').trim()
+const basHarfKod = (ad) => buyuk(ad).split(/[^A-Z0-9ÇĞİÖŞÜ]+/).filter(Boolean).map((w, i, l) => (l.length === 1 ? w.slice(0, 2) : w[0])).join('').slice(0, 4)
+const ekodOku = () => { const bos = { kod: basHarfKod(bolumAdiPP()), e: '' }; try { return JSON.parse(al(ekodAnahtar()) || 'null') || bos } catch { return bos } }
 const ekodYaz = (x) => { try { localStorage.setItem(ekodAnahtar(), JSON.stringify(x)) } catch { /* yazılamadı */ } }
 function sonrakiNo(ek = ekodOku()) {
   const e = +ek.e || 0
@@ -764,7 +767,7 @@ function planListesiAc(odakNo) {
   let ek = ekodOku()
   let satirlar = taslaklar().filter((t) => !t.plan).sort(siraKarsilastir).map((t) => ({ no: t.no, aciklama: t.aciklama }))
   if (!odakNo) satirlar.push({ no: noYaz(sonrakiNo(ek), ek), aciklama: '' })
-  const k = pencere(`<h3>Yeni planlar${d.bolum != null ? ' · Bölüm ' + d.bolum : ''}</h3>
+  const k = pencere(`<h3>Yeni planlar${d.bolum != null ? ' · ' + esc(bolumAdiPP() || 'Bölüm ' + d.bolum) : ''}</h3>
     <div class="gizli-not">Her satıra bir plan yazın. Açıklamada <b>Enter</b> yeni satır açar, numara kendiliğinden sıradakidir (değiştirebilirsiniz). Yazdıklarınız bu tarayıcıda saklanır; “Onayla ve gönder” deyince Animasal'a tek seferde gider. Görüntüleri her zamanki gibi WeTransfer linkiyle gönderin; dosya adı bu numarayla başlasın.</div>
     <div class="ekod-satir"><label>Bölüm kodu<input id="lKod" class="buyuk-yaz" value="${esc(ek.kod || '')}" placeholder="ör. KA" maxlength="12"></label><label>Bölüm no<input id="lE" type="number" min="1" max="999" value="${esc(ek.e || '')}" placeholder="ör. 1"></label><span class="gizli-not" id="lOrnek"></span></div>
     <div class="liste-kap"><table class="liste-tablo"><thead><tr><th>#</th><th>Plan no</th><th>Açıklama</th><th></th></tr></thead><tbody id="lGovde"></tbody></table></div>
