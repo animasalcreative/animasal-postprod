@@ -451,7 +451,7 @@ function ciz() {
   <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes" title="${d.ses ? 'Ses açık · kapatmak için basın' : 'Ses kapalı · açmak için basın'}">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
     <div class="mp-govde" id="mpGovde">${(P.mesajlar || []).map((m) => `<div class="balon ${m.taraf === 'animasal' ? 'biz' : 'siz'}">${m.plan ? `<span class="plan-et">${esc(planNoOf(m.plan) || m.plan)}</span>` : ''}<span>${esc(m.metin)}</span><small>${esc(m.ad)} · ${tarih(m.zaman)}${m.taraf === 'animasal' ? '' : m.okundu ? ' · ✓✓ Görüldü ' + tarih(m.okundu) : ' · ✓ Gönderildi'}</small></div>`).join('')}</div>
     <div class="mp-kim">Yazan: <input id="mpKim" placeholder="adınız" value="${esc(al('pp-kim') || '')}"> <span>(ortak hesapta ayırmak için)</span></div>
-    <form class="mp-yaz" id="mpForm"><textarea id="mpMetin" placeholder="${d.mpPlan ? esc(planNoOf(d.mpPlan) || d.mpPlan) + ' hakkında yazın…' : 'Mesaj yazın…'}"></textarea><button class="btn ana">Gönder</button></form></aside>`
+    <form class="mp-yaz" id="mpForm"><textarea id="mpMetin" placeholder="${d.mpPlan ? esc(planNoOf(d.mpPlan) || d.mpPlan) + ' hakkında yazın…' : 'Mesaj yazın…'} (Enter gönderir, Shift+Enter yeni satır)"></textarea><button class="btn ana">Gönder</button></form></aside>`
   document.body.classList.toggle('mp-acik', !d.mpKapali)
   baglantilar()
   yazilariKoy(korunan)
@@ -543,6 +543,7 @@ function baglantilar() {
   $('#mpSes').onclick = sesDegistir
   if ($('#ppSes')) $('#ppSes').onclick = sesDegistir
   $('#mpAcKapa').onclick = () => { d.mpKapali = !d.mpKapali; if (!d.mpKapali) { d.okunmamis = 0; okunduBildir() } sakla('pp-mesaj-kapali', d.mpKapali ? '1' : '0'); ciz() }
+  $('#mpMetin').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#mpForm').requestSubmit() } }
   $('#mpForm').onsubmit = async (e) => { e.preventDefault(); const v = $('#mpMetin').value.trim(); if (!v) return
     const r = await sb.rpc('musteri_mesaj', { p_pid: d.pid, p_metin: v, p_bolum: d.bolum, p_plan: d.mpPlan, p_kim: al('pp-kim') || null })
     if (r.error) return tost('Gönderilemedi: ' + r.error.message)
