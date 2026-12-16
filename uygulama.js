@@ -174,7 +174,15 @@ async function yukle({ arka = false } = {}) {
   for (const b of d.proje.bolumler || []) b.teslimEdildi = b.durum === 'teslim' || b.teslimEdildi === true || b.teslimEdildi === 'true'
   sakla('pp-proje', d.pid)
   const acik = (d.proje.bolumler || []).filter((b) => !b.teslimEdildi)
-  if (d.bolum == null || !d.proje.bolumler.some((b) => b.no === d.bolum)) d.bolum = (acik[acik.length - 1] || d.proje.bolumler[d.proje.bolumler.length - 1] || {}).no ?? null
+  // 16.12 (Aytaç: "post prod sayfası hep RAMAZAN'da takılı kalıyor"): son açık bölüm (BLM_06 · RAMAZAN, plansız) her yenilemede seçiliyordu.
+  // Seçilen bölüm bu tarayıcıda proje başına hatırlanır; yoksa planı olan son açık bölüm, o da yoksa son açık bölüm.
+  if (d.bolum == null || !d.proje.bolumler.some((b) => b.no === d.bolum)) {
+    const hs = al('pp-bolum-' + d.pid)
+    const hatir = hs === null ? NaN : Number(hs)
+    const planli = acik.filter((b) => (d.proje.planlar || []).some((p) => p.bolum === b.no))
+    d.bolum = d.proje.bolumler.some((b) => b.no === hatir) ? hatir
+      : (planli[planli.length - 1] || acik[acik.length - 1] || d.proje.bolumler[d.proje.bolumler.length - 1] || {}).no ?? null
+  }
   const yeniAnimasal = (d.proje.mesajlar || []).filter((m) => m.taraf === 'animasal' && m.id > d.sonMesaj)
   const ayniProje = eski && d.olayPid === d.pid
   const teslimSayi = new Set([...(d.proje.teslimKayitlari || []).map((x) => x.link), ...(d.proje.planlar || []).map((x) => x.teslimLink)].filter(Boolean)).size
@@ -608,8 +616,8 @@ function baglantilar() {
       sakla('pp-gordu-' + d.pid, String(l[0]?.ms || 0)); e.stopPropagation(); ciz()
     }))
   }
-  document.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { d.bolum = +x.dataset.b; d.suzgec = null; d.secili.clear(); ciz() }))
-  const eb = document.getElementById('eskiBolum'); if (eb) eb.onchange = () => { if (eb.value === '') return; d.bolum = +eb.value; d.suzgec = null; d.secili.clear(); ciz() }
+  document.querySelectorAll('[data-b]').forEach((x) => (x.onclick = () => { d.bolum = +x.dataset.b; sakla('pp-bolum-' + d.pid, d.bolum); d.suzgec = null; d.secili.clear(); ciz() }))
+  const eb = document.getElementById('eskiBolum'); if (eb) eb.onchange = () => { if (eb.value === '') return; d.bolum = +eb.value; sakla('pp-bolum-' + d.pid, d.bolum); d.suzgec = null; d.secili.clear(); ciz() }
   document.querySelectorAll('[data-g]').forEach((x) => (x.onclick = () => { d.gorunum = x.dataset.g; d.suzgec = null; d.secili.clear(); ciz() }))
   document.querySelectorAll('[data-s]').forEach((x) => (x.onclick = () => { d.suzgec = d.suzgec === x.dataset.s ? null : x.dataset.s; ciz() }))
   document.querySelectorAll('[data-msj]').forEach((x) => (x.onclick = () => { d.mpPlan = x.dataset.msj; d.mpKapali = false; ciz(); $('#mpMetin').focus() }))
