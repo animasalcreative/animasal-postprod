@@ -27,7 +27,7 @@
         <span class="izle-tc mono">00:00:00:00</span><span class="izle-kare mono">kare 0</span>
       </div>
       <div class="izle-cizim">
-        <span>Kareye işaretle:</span>${['kalem', 'ok', 'daire', 'kutu'].map((a) => `<button class="gbtn" data-a="${a}" aria-pressed="${a === 'kalem'}">${{ kalem: 'Kalem', ok: 'Ok', daire: 'Daire', kutu: 'Kutu' }[a]}</button>`).join('')}
+        <span>Kareye işaretle${navigator.maxTouchPoints > 0 ? ' <small style="opacity:.7">(parmakla: yarım saniye basılı tutup çizin; iki parmakla büyütün)</small>' : ''}:</span>${['kalem', 'ok', 'daire', 'kutu'].map((a) => `<button class="gbtn" data-a="${a}" aria-pressed="${a === 'kalem'}">${{ kalem: 'Kalem', ok: 'Ok', daire: 'Daire', kutu: 'Kutu' }[a]}</button>`).join('')}
         ${RENKLER.map((r) => `<button class="izle-renk" data-r="${r}" style="background:${r}" aria-pressed="${r === renk}" aria-label="Renk ${r}"></button>`).join('')}
         <button class="btn" data-geri title="Son çizimi sil">Geri al</button><button class="btn" data-temiz>Temizle</button>
       </div>
@@ -77,19 +77,47 @@
     }
     function ciz() { g.clearRect(0, 0, c.width, c.height); sekiller.forEach(sekil); if (ciziyor) sekil(ciziyor) }
     const nokta = (e) => { const r = c.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left - alan.x) / alan.w)), Math.min(1, Math.max(0, (e.clientY - r.top - alan.y) / alan.h))] }
-    c.addEventListener('pointerdown', (e) => {
+    // 17.12 (Aytaç: "telefonda büyütmeye çalışırken hemen çizdi"): parmakla çizim ancak 0,4 sn basılı tutunca başlar
+    // (kısa titreşim); iki parmak (büyütme) ya da basar basmaz kaydırma çizmez. Fare ve kalem eskisi gibi hemen çizer.
+    const basla = (e) => {
       if (!v.paused) v.pause()
-      c.setPointerCapture(e.pointerId)
       const [x, y] = nokta(e)
       ciziyor = arac === 'kalem' ? { t: 'kalem', r: renk, p: [[x, y]] } : { t: arac, r: renk, x1: x, y1: y, x2: x, y2: y }
+    }
+    let bekleyen = null // { id, x, y, zaman, son }
+    const parmaklar = new Set()
+    const bekleyeniBirak = () => { if (bekleyen) { clearTimeout(bekleyen.zaman); bekleyen = null; c.classList.remove('izle-bekle') } }
+    c.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') { try { c.setPointerCapture(e.pointerId) } catch {} return basla(e) }
+      parmaklar.add(e.pointerId)
+      if (parmaklar.size > 1) { bekleyeniBirak(); if (ciziyor && ciziyor.t === 'kalem' && ciziyor.p.length < 4) { ciziyor = null; ciz() } return }
+      bekleyeniBirak()
+      bekleyen = { id: e.pointerId, x: e.clientX, y: e.clientY, son: e }
+      c.classList.add('izle-bekle')
+      bekleyen.zaman = setTimeout(() => {
+        if (!bekleyen || parmaklar.size !== 1) return bekleyeniBirak()
+        const ev = bekleyen.son
+        try { c.setPointerCapture(bekleyen.id) } catch {}
+        bekleyeniBirak()
+        navigator.vibrate?.(25)
+        basla(ev); ciz()
+      }, 400)
     })
+    const parmakBitti = (e) => { if (e.pointerType === 'touch') { parmaklar.delete(e.pointerId); if (bekleyen?.id === e.pointerId) bekleyeniBirak() } }
+    c.addEventListener('pointercancel', (e) => { parmakBitti(e); if (e.pointerType === 'touch') { ciziyor = null; ciz() } })
     c.addEventListener('pointermove', (e) => {
+      if (bekleyen && e.pointerId === bekleyen.id) {
+        if (Math.hypot(e.clientX - bekleyen.x, e.clientY - bekleyen.y) > 10) bekleyeniBirak() // basar basmaz kaydırdı: çizim değil
+        else bekleyen.son = e
+        return
+      }
       if (!ciziyor) return
       const [x, y] = nokta(e)
       if (ciziyor.t === 'kalem') ciziyor.p.push([x, y]); else { ciziyor.x2 = x; ciziyor.y2 = y }
       ciz()
     })
-    c.addEventListener('pointerup', () => {
+    c.addEventListener('pointerup', (e) => {
+      parmakBitti(e)
       if (!ciziyor) return
       if (ciziyor.t === 'kalem') { const p = ciziyor.p, adim = Math.max(1, Math.ceil(p.length / 200)); ciziyor.p = p.filter((_, i) => i % adim === 0 || i === p.length - 1).map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)]) }
       else for (const a of ['x1', 'y1', 'x2', 'y2']) ciziyor[a] = +ciziyor[a].toFixed(4)

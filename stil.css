@@ -197,7 +197,8 @@ tr.secili td{background:var(--vurgu-acik)}
 .izle-sec{display:flex;gap:4px}
 .izle-sahne{--oran:1.7778;position:relative;background:#000;border-radius:8px;aspect-ratio:var(--oran);width:min(100%,calc(62vh * var(--oran)));margin:0 auto}
 .izle-sahne video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.izle-sahne canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.izle-sahne canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.izle-sahne canvas.izle-bekle{box-shadow:inset 0 0 0 3px rgba(240,165,58,.55)}
 .izle-yuk{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font-size:14px;padding:16px;text-align:center}
 .izle-yuk[hidden]{display:none}
 .izle-kontrol,.izle-cizim{display:flex;gap:6px;align-items:center;flex-wrap:wrap}

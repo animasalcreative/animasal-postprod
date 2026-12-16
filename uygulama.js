@@ -1291,6 +1291,9 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-17-dokunma', tarih: '17.12', adimlar: () => [
+    { hedef: () => $('[data-izle]'), metin: 'Telefonda önizlemede çizim artık yarım saniye basılı tutunca başlar (kısa titreşim); iki parmakla büyütürken ya da kaydırırken çizmez. Bilgisayarda fareyle eskisi gibi hemen çizilir.' }
+  ] },
   { id: '2026-12-17-telefon', tarih: '17.12', adimlar: () => [
     { hedef: () => $('#ppTelefon'), metin: 'Yeni: 📱 Telefona ekle. Sayfayı telefonunuzun ana ekranına ekleyip bildirimleri açın; Animasal mesaj yazınca, soru sorunca ve teslim linki gönderince telefonunuza haber gelir. Düğme adımları gösterir.' },
     { hedef: () => $('#ppPush'), metin: 'Bildirimleri buradan açarsınız (iPhone\'da önce ana ekrana ekleyin, sonra ana ekrandaki simgeden açıp basın).' }
