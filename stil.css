@@ -280,3 +280,17 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 .tur-btn{background:rgb(255 255 255 / .18);color:#fff;border:1px solid rgb(255 255 255 / .35);border-radius:7px;padding:5px 12px;font:600 13px inherit;cursor:pointer}
 .tur-btn.ana{background:#fff;color:#1a1f2b;border-color:#fff}
 .tur-btn:disabled{opacity:.4;cursor:default}
+/* 16.12 Referans videosu gönder: kırmızı, kapalı başlar, en altta; plan görüntüleri Bölüm linklerine */
+.ref-ac{width:100%;border:2px solid var(--rev);background:var(--rev-z);color:var(--rev);font-weight:700;border-radius:10px;padding:10px 12px}
+.ref-kart{border:2px solid var(--rev);background:var(--rev-z)}
+.ref-kart h2{color:var(--rev)}
+.ref-uyari{font-size:13px;line-height:1.5;color:var(--yazi);background:var(--yuzey);border-radius:8px;padding:8px 10px;margin:4px 0 10px}
+.ref-form{display:grid;gap:8px}
+.ref-form input[type=text],.ref-form #refLink,.ref-not{width:100%;padding:8px 10px;border:1px solid var(--cizgi);border-radius:8px;background:var(--yuzey);color:var(--yazi);font:inherit;font-size:13px}
+.ref-onay{display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:600;color:var(--rev)}
+.ref-onay input{margin-top:3px}
+.ref-gonder{background:var(--rev);color:#fff;border-color:var(--rev)}
+.ref-gonder:disabled{opacity:.45;cursor:not-allowed}
+.ref-gonderilen{margin-top:10px;font-size:13px}
+.ref-gonderilen summary{cursor:pointer;color:var(--soluk)}
+.ref-tasindi{color:var(--ok);font-weight:600}

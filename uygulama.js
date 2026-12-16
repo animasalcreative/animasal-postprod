@@ -207,7 +207,7 @@ async function yukle({ arka = false } = {}) {
 // ---- yeniden çizimde yazılanları koru (14.11) ----
 // ciz() bütün sayfayı innerHTML ile yeniden kurar; yazılmakta olan mesaj, "Yazan" adı, link kutusu ve açık revize / eksik notları
 // çizimden önce okunur, sonra değer + imleç (+ odak) geri konur.
-const KORUNAN = ['mpMetin', 'mpKim', 'linkGir', 'ara']
+const KORUNAN = ['mpMetin', 'mpKim', 'linkGir', 'ara', 'refLink', 'refNot']
 function yazilariAl() {
   const s = { alan: {}, notlar: [], odak: null, mpAlt: true, mpUst: 0 }
   for (const id of KORUNAN) { const e = document.getElementById(id); if (e) s.alan[id] = { v: e.value, b: e.selectionStart, s: e.selectionEnd } }
@@ -379,6 +379,38 @@ function linkSatiri(t, alt, yeniEt) {
 }
 
 // kutu: yeni (indirilmemiş) linkler üstte, indirilenler altta kapalı bölümde
+// 16.12 (Aytaç: "referans mp4 göndermek için ayrı bir WeTransfer linki kutusu; Pipeline'a bildirim olarak gelsin, program bir şey yapmasın"):
+// referans linki plan açmaz, indirilmez: Animasal'a MESAJ olarak gider (sunucu yönetime bildirim yollar, Pipeline'da post prod mesajı olarak görünür).
+// Kutuda bu bölüm için gönderilmiş referans linkleri, mesajlardan okunarak listelenir. İleride izleme Pipeline'a alınmadan yapılabilir.
+const REF_ON = '📎 Referans linki'
+const referansMesajlari = () => (d.proje?.mesajlar || []).filter((m) => m.taraf !== 'animasal' && String(m.metin || '').startsWith(REF_ON) && (m.bolum ?? null) === (d.bolum ?? null))
+// Yanlış kutuya yapıştırmaya karşı (Aytaç: "kırmızı, açılır kapanır, bölüm linkinden ayrı, butonla açılsın; yalnız referans olduğunun
+// onayını alsın, gönderince kapansın"): kutu kapalı başlar, en altta; açınca onay kutusu işaretlenmeden Gönder çalışmaz; bölüm linki
+// olarak eklenmiş link buraya, buraya gönderilmiş link bölüm linklerine sorulmadan giremez; yanlışlıkla gönderilen referans linki
+// "Plan linkiydi · Bölüm linklerine taşı" ile düzeltilir (Animasal'a hem link isteği hem açıklayıcı mesaj gider).
+const refLinkOf = (m) => String(m.metin || '').split('\n')[0].replace(/^📎 Referans linki[^:]*:\s*/, '').trim()
+const linkSade = (l) => String(l || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase()
+const bolumLinkleriSade = () => {
+  const b = (d.proje?.bolumler || []).find((x) => x.no === d.bolum) || {}
+  return new Set([...(b.linkler || []), ...(b.tanitimLinkleri || [])].map((l) => linkSade(l.link)).concat(d.yerelLinkler.filter((y) => y.pid === d.pid).map((y) => linkSade(y.link))))
+}
+const refTasindi = (link) => bolumLinkleriSade().has(linkSade(link))
+function referansKarti() {
+  const l = yeniUstte(referansMesajlari(), (m) => m.zaman)
+  const liste = l.length ? `<details class="ref-gonderilen"${d.refListe ? ' open' : ''}><summary>Bu bölümde gönderilen referans linkleri (${l.length})</summary>${l.map((m) => {
+    const link = refLinkOf(m), not = String(m.metin).split('\n').slice(1).join(' ')
+    return `<div class="link"><code>${esc(link)}</code><small>${tarih(m.zaman)} · ${esc(m.ad || '')}${not ? ' · ' + esc(not) : ''}</small>${refTasindi(link) ? '<small class="ref-tasindi">Bölüm linklerine taşındı</small>' : `<button class="btn kucuk" data-reftasi="${esc(link)}" title="Bu link aslında plan görüntüsüyse: Bölüm linklerine eklenir, planlar Animasal'da oluşur">Plan linkiydi · Bölüm linklerine taşı</button>`}</div>`
+  }).join('')}</details>` : ''
+  if (!d.refAcik) return `<div class="kart ref-kart-kapali"><button class="btn ref-ac" id="refAc">📎 Referans videosu gönder</button><div class="gizli-not">Yalnızca örnek / referans videolar için. Plan görüntüleri buraya değil, yukarıdaki Bölüm linklerine.</div>${liste}</div>`
+  return `<div class="kart ref-kart"><h2>Referans videosu gönder</h2>
+    <div class="ref-uyari"><b>Plan görüntülerini buraya koymayın.</b> Bu linkten plan açılmaz; Animasal'a yalnızca bildirim olarak gider. Plan görüntüleri yukarıdaki <b>Bölüm linkleri</b> kutusuna.</div>
+    <form id="refForm" class="ref-form">
+      <input id="refLink" placeholder="https://we.tl/…" aria-label="Referans videosu linki">
+      <input id="refNot" class="ref-not" placeholder="Not (isteğe bağlı): hangi plan için, neye dikkat edilsin" aria-label="Referans notu" maxlength="300">
+      <label class="ref-onay"><input type="checkbox" id="refOnay"${d.refOnay ? ' checked' : ''}> Bu linkte yalnızca referans / örnek videolar var, plan görüntüsü yok.</label>
+      <div class="satir"><button type="button" class="btn" id="refVazgec">Vazgeç</button><button class="btn ref-gonder" id="refGonder"${d.refOnay ? '' : ' disabled'}>Referans olarak gönder</button></div>
+    </form>${liste}</div>`
+}
 function linkKutusu(id, liste, alt, bos, yeniEt = false) {
   const yeni = liste.filter((t) => !indirildiMi(t)), ind = liste.filter(indirildiMi), acik = !!d.indAcik?.[id]
   return `${liste.length ? '<div class="gizli-not">İndirdiğiniz linki işaretleyin; aşağıdaki "İndirilenler"e iner.</div>' : ''}${yeni.map((t) => linkSatiri(t, alt(t), yeniEt)).join('') || `<div class="gizli-not">${liste.length ? 'Yeni link yok.' : bos}</div>`}${ind.length ? `<button class="ind-ackapa" data-indac="${id}" aria-expanded="${acik}">${acik ? '▾' : '▸'} İndirilenler (${ind.length})</button>${acik ? ind.map((t) => linkSatiri(t, alt(t))).join('') : ''}` : ''}`
@@ -454,6 +486,7 @@ function ciz() {
       ${(() => {
         return `<div class="kart"><h2>Animasal teslimleri <small class="vfx">VFX OUT</small></h2>${linkKutusu('out', teslimListesi(), teslimAlti, 'Henüz teslim linki yok.', true)}</div>`
       })()}
+      ${referansKarti()}
     </aside></div>
   </main>
   <aside class="mesaj-panel" id="mesajPanel" data-kapali="${d.mpKapali}"><div class="mp-bas"><h2>Animasal ile mesajlar</h2><span class="mp-rozet" ${d.mpKapali && d.okunmamis ? '' : 'hidden'}>${d.okunmamis || 0}</span><button class="btn" id="mpSes" title="${d.ses ? 'Ses açık · kapatmak için basın' : 'Ses kapalı · açmak için basın'}">${d.ses ? '🔔' : '🔕'}</button><button class="btn" id="mpAcKapa">${d.mpKapali ? 'Mesajlar' : 'Daralt'}</button></div>
@@ -561,11 +594,43 @@ function baglantilar() {
     d.mpPlan = null; yukle() }
   $('#linkForm').onsubmit = async (e) => { e.preventDefault(); const v = $('#linkGir').value.trim()
     if (!/we\.tl|wetransfer\.com/i.test(v)) return tost('Şimdilik yalnızca WeTransfer linki okunabiliyor. Başka servis için linki mesajla gönderin.')
+    if (referansMesajlari().some((m) => linkSade(refLinkOf(m)) === linkSade(v))) return tost('Bu linki Referans videosu olarak göndermiştiniz. Plan görüntüsüyse aşağıdaki listede "Plan linkiydi · Bölüm linklerine taşı"ya basın.')
     // listede hemen "iletiliyor…" diye görünür; kutu boşalır (olmazsa yazı geri gelir)
     const y = { link: v, tanitim: d.gorunum === 'tanitim', bolum: d.bolum, pid: d.pid, zaman: new Date().toISOString() }
     d.yerelLinkler.push(y); $('#linkGir').value = ''; ciz()
     if (await istek('link', { link: v, tanitim: y.tanitim })) tost("Link eklendi · Animasal'a iletiliyor")
     else { d.yerelLinkler = d.yerelLinkler.filter((x) => x !== y); ciz(); if ($('#linkGir')) $('#linkGir').value = v } }
+  if ($('#refAc')) $('#refAc').onclick = () => { d.refAcik = true; d.refOnay = false; ciz(); setTimeout(() => $('#refLink')?.focus(), 0) }
+  if ($('#refVazgec')) $('#refVazgec').onclick = () => { d.refAcik = false; d.refOnay = false; $('#refLink').value = ''; $('#refNot').value = ''; ciz() }
+  if ($('#refOnay')) $('#refOnay').onchange = (e) => { d.refOnay = e.target.checked; $('#refGonder').disabled = !d.refOnay }
+  document.querySelectorAll('.ref-gonderilen').forEach((x) => (x.ontoggle = () => { d.refListe = x.open }))
+  if ($('#refForm')) $('#refForm').onsubmit = async (e) => { e.preventDefault()
+    const v = $('#refLink').value.trim(), not = ($('#refNot')?.value || '').trim()
+    if (!d.refOnay) return tost('Önce yalnızca referans video olduğunu onaylayın.')
+    if (!/^https?:\/\/\S+$/i.test(v)) return tost('Linki yapıştırın (https:// ile başlamalı).')
+    if (bolumLinkleriSade().has(linkSade(v))) return tost('Bu link Bölüm linklerine zaten eklenmiş; plan görüntüsü olarak işleniyor. Referans olarak gönderilmedi.')
+    const b = (d.proje.bolumler || []).find((x) => x.no === d.bolum)
+    const metin = `${REF_ON}${b ? ' (' + (b.ad || 'Bölüm ' + b.no) + ')' : ''}: ${v}${not ? '\n' + not : ''}`
+    const r = await sb.rpc('musteri_mesaj', { p_pid: d.pid, p_metin: metin, p_bolum: d.bolum, p_plan: null, p_kim: al('pp-kim') || null })
+    if (r.error) return tost('Gönderilemedi: ' + r.error.message)
+    $('#refLink').value = ''; $('#refNot').value = ''
+    d.refAcik = false; d.refOnay = false
+    tost("Referans linki Animasal'a gönderildi; plan açılmadı"); yukle() }
+  document.querySelectorAll('[data-reftasi]').forEach((x) => (x.onclick = () => {
+    const link = x.dataset.reftasi
+    const k = pencere(`<h3>Bu link plan görüntüsü müydü?</h3><div class="etki"><code>${esc(link)}</code><br>Bölüm linklerine eklenir: Animasal'da bu linkteki görüntülerden planlar oluşur. Animasal'a ayrıca "referans değil, plan linki" diye mesaj gider. Referans olarak gönderdiğiniz kayıt yerinde kalır.</div><div class="satir"><button class="btn" data-v>Vazgeç</button><button class="btn ana" data-e>Bölüm linklerine taşı</button></div>`)
+    k.querySelector('[data-v]').onclick = () => k.remove()
+    k.querySelector('[data-e]').onclick = async () => {
+      k.remove()
+      if (!/we\.tl|wetransfer\.com/i.test(link)) return tost('Bu WeTransfer linki değil; Bölüm linklerine eklenemez. Animasal\'a mesajla yazın.')
+      const y = { link, tanitim: d.gorunum === 'tanitim', bolum: d.bolum, pid: d.pid, zaman: new Date().toISOString() }
+      d.yerelLinkler.push(y); ciz()
+      if (await istek('link', { link, tanitim: y.tanitim })) {
+        await sb.rpc('musteri_mesaj', { p_pid: d.pid, p_metin: '↪ Referans olarak gönderdiğimiz link aslında plan görüntüsü; Bölüm linklerine taşıdık: ' + link, p_bolum: d.bolum, p_plan: null, p_kim: al('pp-kim') || null })
+        tost("Link Bölüm linklerine taşındı · Animasal'a iletiliyor"); yukle()
+      } else { d.yerelLinkler = d.yerelLinkler.filter((z) => z !== y); ciz() }
+    }
+  }))
   if ($('#tarihDegis')) $('#tarihDegis').onclick = () => {
     const b = (d.proje.bolumler || []).find((x) => x.no === d.bolum) || {}
     const yerel = (t) => { const z = t ? new Date(t) : new Date(Date.now() + 2 * 864e5); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 16) }
@@ -1034,14 +1099,40 @@ function turAdimlari() {
     { hedef: () => $('#linkForm'), hazirla: listeKapat, metin: 'Görüntüleri WeTransfer\'e yükleyin, linkini buraya yapıştırıp Ekle\'ye basın. Link doğrudan Animasal\'a gelir. Dosya adları plan numarasıyla başlasın.' },
     { hedef: () => $('.karar') || $('#kalanlar')?.closest('.kart')?.querySelector('thead'), hazirla: listeKapat, metin: 'Animasal bir planı gönderince durumu "Onayınızı bekliyor" olur. Satırdan Onayla, Revize (notunuzla) ya da Eksik deyin. ACİL ile planı öne aldırabilirsiniz.' },
     { hedef: () => $('#kalanlar'), hazirla: listeKapat, metin: 'Revize ve eksiklerinizi işaretledikten sonra Kalanları onayla: onayınızı bekleyen bütün planlar tek tıkla onaylanır.' },
+    { hedef: () => $('#refAc') || $('#refForm'), hazirla: listeKapat, metin: 'Referans / örnek videoları bu kırmızı düğmeyle ayrı bir linkle gönderin. Plan açılmaz, Animasal\'a bildirim olarak gider. Plan görüntüleri her zaman yukarıdaki Bölüm linklerine.' },
     { hedef: () => kartOf('Animasal teslimleri'), hazirla: listeKapat, metin: 'Bizim gönderdiğimiz teslim linkleri burada. İndirdikten sonra "indirildi" kutusunu işaretleyin.' },
     { hedef: () => (d.mpKapali ? $('#mpAcKapa') : $('#mpForm')), hazirla: listeKapat, metin: 'Buradan yazdıklarınızı anında görürüz; WhatsApp\'a gerek yok. Enter gönderir, Shift+Enter yeni satır. Ortak hesapta "Yazan" kutusuna adınızı yazın.' },
     { hedef: () => $('#ppTur'), hazirla: listeKapat, metin: 'Bu kılavuzu istediğiniz zaman buradan yeniden açabilirsiniz.' }
   ].filter(Boolean)
 }
-function turBaslat() {
+// 16.12 (Aytaç: "bu gibi güncellemelerde yeni balonlar ne değiştiğini anlatsın"): sayfa güncellenince yalnızca değişen yerler
+// balonla gösterilir. Her güncellemede YENILIKLER listesinin BAŞINA { id, tarih, adimlar } eklenir (id bir daha değişmez);
+// kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
+// yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
+const YENILIKLER = [
+  { id: '2026-12-16-referans', tarih: '16.12', adimlar: () => [
+    { hedef: () => $('#refAc') || $('#refForm'), metin: 'Yeni: Referans videosu gönder. Örnek / referans videolarını buradan ayrı bir linkle gönderin; plan açılmaz, Animasal\'a bildirim olarak gider. Plan görüntüleri her zaman yukarıdaki Bölüm linklerine.' }
+  ] },
+  { id: '2026-12-16-bolum', tarih: '16.12', adimlar: () => [
+    { hedef: () => $('.sekmeler'), metin: 'Yeni: seçtiğiniz bölüm artık hatırlanır. Sayfayı yeniden açınca en son baktığınız bölüm açılır; ilk açılışta planı olan son bölüm gelir.' }
+  ] }
+]
+const yenilikAnahtari = () => 'pp-yenilik-gordu-' + (d.giris?.eposta || '')
+const gorulenYenilikler = () => { try { return JSON.parse(al(yenilikAnahtari()) || '[]') } catch { return [] } }
+const yenilikleriGorulduSay = (idler) => sakla(yenilikAnahtari(), JSON.stringify([...new Set([...gorulenYenilikler(), ...idler])].slice(-200)))
+function yenilikleriGoster() {
+  const gorulen = new Set(gorulenYenilikler())
+  const yeni = YENILIKLER.filter((y) => !gorulen.has(y.id))
+  if (!yeni.length) return false
+  const adimlar = yeni.slice().reverse().flatMap((y) => y.adimlar().filter(Boolean).map((a) => ({ ...a, etiket: 'Yenilik · ' + y.tarih })))
+  if (!adimlar.length) { yenilikleriGorulduSay(yeni.map((y) => y.id)); return false }
+  turBaslat(adimlar, { bitince: () => yenilikleriGorulduSay(yeni.map((y) => y.id)) })
+  return true
+}
+function turBaslat(verilen, { bitince } = {}) {
   document.querySelectorAll('.tur-kat').forEach((x) => x.remove())
-  const adimlar = turAdimlari()
+  const adimlar = verilen || turAdimlari()
+  const tamTur = !verilen
   let i = 0
   const kat = document.createElement('div'); kat.className = 'tur-kat'
   kat.innerHTML = '<div class="tur-engel"></div><div class="tur-isik"></div><div class="tur-balon"><div class="tur-ok"></div><div class="tur-metin"></div><div class="tur-alt"><span class="tur-say"></span><button class="tur-btn" data-t="kapat">Kapat</button><button class="tur-btn" data-t="geri">Geri</button><button class="tur-btn ana" data-t="ileri">İleri</button></div></div>'
@@ -1074,14 +1165,14 @@ function turBaslat() {
     try { a.hazirla?.() } catch (e) {}
     setTimeout(() => {
       kat.querySelector('.tur-metin').textContent = a.metin
-      kat.querySelector('.tur-say').textContent = `${i + 1} / ${adimlar.length}`
+      kat.querySelector('.tur-say').textContent = `${a.etiket ? a.etiket + ' · ' : ''}${i + 1} / ${adimlar.length}`
       kat.querySelector('[data-t="geri"]').disabled = i === 0
       kat.querySelector('[data-t="ileri"]').textContent = i === adimlar.length - 1 ? 'Bitti' : 'İleri'
       const k = kutu(); if (k) k.el.scrollIntoView({ block: 'center', behavior: 'instant' })
       yerlestir()
     }, 60)
   }
-  const bitir = () => { kat.remove(); clearInterval(zam); removeEventListener('resize', yerlestir); removeEventListener('keydown', tus, true); if ($('#lKapat')) $('#lKapat').click(); sakla(turAnahtari(), '1') }
+  const bitir = () => { kat.remove(); clearInterval(zam); removeEventListener('resize', yerlestir); removeEventListener('keydown', tus, true); if ($('#lKapat')) $('#lKapat').click(); if (tamTur) { sakla(turAnahtari(), '1'); yenilikleriGorulduSay(YENILIKLER.map((y) => y.id)) } bitince?.() }
   const git = (n) => { if (n < 0) return; if (n >= adimlar.length) return bitir(); i = n; goster() }
   const tus = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); bitir() } else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); git(i + 1) } else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); git(i - 1) } }
   kat.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => (b.dataset.t === 'kapat' ? bitir() : git(i + (b.dataset.t === 'ileri' ? 1 : -1))) })
@@ -1092,12 +1183,16 @@ function turBaslat() {
 const turAnahtari = () => 'pp-tur-gordu-' + (d.giris?.eposta || '')
 let turBekliyor = false
 function turKendiliginden() {
-  if (turBekliyor || al(turAnahtari())) return
+  if (turBekliyor) return
+  const turGordu = !!al(turAnahtari())
+  if (turGordu && YENILIKLER.every((y) => gorulenYenilikler().includes(y.id))) return
   turBekliyor = true
   const dene = (n) => setTimeout(() => {
-    if (al(turAnahtari()) || document.querySelector('.tur-kat')) return
+    if (document.querySelector('.tur-kat')) return
     if (document.querySelector('.perde') && n < 120) return dene(n + 1) // tanışma formu ya da başka pencere açıksa kapanınca
-    if (!document.querySelector('.perde')) turBaslat()
+    if (document.querySelector('.perde')) return
+    if (!al(turAnahtari())) turBaslat()
+    else yenilikleriGoster()
   }, 1500)
   dene(0)
 }
