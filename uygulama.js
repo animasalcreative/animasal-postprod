@@ -585,12 +585,24 @@ function pencere(html) { const k = document.createElement('div'); k.className = 
 async function izleAc(pid) {
   const o = d.onizlemeler?.get(pid), p = planlar().find((x) => x.id === pid)
   if (!o || !p) return
+  // 17.12: aynı önizlemeye bir gün aynı link (tarayıcı önbelleğinden gelsin, her açılışta yeniden inmesin);
+  // Animasal önizlemeyi yenileyince (o.zaman değişir) yeni link alınır.
   const dosyalar = []
+  let kayit = {}
+  try { kayit = JSON.parse(al('pp-oniz-link') || '{}') } catch {}
+  for (const k of Object.keys(kayit)) if (kayit[k].bitis < Date.now()) delete kayit[k]
   for (const f of o.dosyalar || []) {
-    const r = await sb.storage.from('onizleme').createSignedUrl(f.yol, 3600)
-    if (r.error) return tost('Önizleme açılamadı: ' + r.error.message)
-    dosyalar.push({ ...f, url: r.data.signedUrl })
+    const anahtar = f.yol + '|' + (o.zaman || '')
+    let url = kayit[anahtar]?.url
+    if (!url) {
+      const r = await sb.storage.from('onizleme').createSignedUrl(f.yol, 86400)
+      if (r.error) return tost('Önizleme açılamadı: ' + r.error.message)
+      url = r.data.signedUrl
+      kayit[anahtar] = { url, bitis: Date.now() + 23 * 3600e3 }
+    }
+    dosyalar.push({ ...f, url })
   }
+  sakla('pp-oniz-link', JSON.stringify(kayit))
   const s = gorunenDurum(p)
   const no = String(p.no).split(' ')[0]
   // 04.12 (Aytaç: "çizim istediğimizde plan render edilmemiş olsa bile post prod'a bir izleme gitmeli"): Animasal çizerek göstermenizi
