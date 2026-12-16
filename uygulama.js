@@ -341,7 +341,7 @@ function geriAlDugme(p, s) {
   if (k) return `<button class="btn kucuk" data-gericek="${k.id}" data-p="${p.id}">Vazgeç (${({ ok: 'onay', rev: 'revize', eks: 'eksik' })[k.veri?.karar] || 'karar'} gitmesin)</button>`
   if (s !== 'rev') return ''
   if (bekleyenGeriAlma(p.id)) return `<small class="gizli-not">Revizeyi geri alma isteğiniz Animasal'a iletiliyor…</small>`
-  return `<button class="btn kucuk" data-geri="${p.id}" title="Yanlışlıkla verdiğiniz revizeyi geri alır">Revizeyi geri al</button>`
+  return `<button class="btn kucuk menu-kaynak" data-geri="${p.id}" title="Yanlışlıkla verdiğiniz revizeyi geri alır">Revizeyi geri al</button>`
 }
 // ---- teslim linkleri: numara, indirildi işareti (28.11, Aytaç) ----
 d.indirYerel = {} // link → true/false (sunucudan dönene kadar)
@@ -437,10 +437,10 @@ function ciz() {
   const sorular = (P.planlar || []).filter((x) => !x.anaPlan && animasalSoru(x.id))
   const satir = (p) => { const s = gorunenDurum(p), [ad, sinif] = DURUM[s] || DURUM.cal, karar = ['gon', 'rev', 'eks'].includes(s)
     return `<tr class="${p.acil ? 'acil' : ''}${d.secili.has(p.id) ? ' secili' : ''}${animasalSoru(p.id) ? ' soru' : ''}" data-plan="${p.id}"><td class="sec">${secilebilir(p) ? `<input type="checkbox" data-sec="${p.id}" ${d.secili.has(p.id) ? 'checked' : ''} aria-label="${esc(String(p.no).split(' ')[0])} planını seç">` : ''}</td><td class="no">${esc(String(p.no).split(' ')[0])}</td>
-          <td class="acik">${d.onizlemeler?.get(p.id) ? (d.onizlemeler.get(p.id).kaynak === 'plate' || (d.onizlemeler.get(p.id).dosyalar || []).some((f) => f.plate) ? `<button class="izle-btn" data-izle="${p.id}" title="Animasal çizerek göstermenizi istedi: ham görüntünün küçük kopyası açılır, kareye çizip not yazarak gönderin (plan revize olmaz)">✏ Çizerek göster</button>` : `<button class="izle-btn" data-izle="${p.id}" title="${onizlemede(p) ? 'Önizleme: plan henüz gönderilmedi; bu sıkıştırılmış küçük bir kopya (teslim dosyası değildir). İzleyip kareye çizerek revize isteyebilirsiniz; onay, plan gönderilince' : "Önizleme: render'ın sıkıştırılmış küçük kopyası (teslim dosyası değildir). İzleyip kareye çizerek not bırakabilir, revize isteyebilirsiniz"}">▶ Önizleme</button>`) : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}${(() => { const bi = bekleyenBrief(p.id); return bi ? `<span class="pmusteri">${bi.durum === 'ortak' ? 'Açıklama değişikliğiniz: plan üzerinde çalışıldığı için Animasal\'ın onayı bekleniyor' : 'Açıklamanız Animasal\'a iletiliyor…'} · “${esc(String(bi.veri?.aciklama || '').slice(0, 120))}”</span>` : '' })()}${(() => { const ts = taslakOf(p.id); return ts ? `<span class="pmusteri taslak-et">${ts.duzelt ? 'Yazım düzeltmesi' : 'Açıklama değişikliği'} listede, henüz gönderilmedi · “${esc(ts.aciklama.slice(0, 120))}” <button class="btn kucuk" data-tsilp="${p.id}" title="Bu açıklamayı listeden siler; Animasal'a hiçbir şey gitmez">Sil</button></span>` : '' })()}${(() => { const ps = planSilIstek(p.id); if (ps && ['yeni', 'isleniyor'].includes(ps.durum)) return '<span class="pmusteri">Silme isteğiniz Animasal\'a iletiliyor…</span>'; if (ps && ps.durum === 'red') return `<span class="pmusteri" style="color:var(--rev,#e06666)">Silinmedi: ${esc(ps.cevap?.not || '')}</span>`; return '' })()}<div class="plan-dug">${s === 'sira' && sayfadanEklendi(p) && !planSilIstek(p.id, true) ? `<button class="brief-btn" data-plansil="${p.id}" title="Bu planı yanlışlıkla eklediyseniz silin. Yalnızca bu sayfadan eklenen ve üzerinde henüz çalışılmamış plan silinir.">Planı sil</button>` : ''}${d.sayfaAyar?.briefYaz && s !== 'ipt' ? `<button class="brief-btn" data-brief="${p.id}" title="${String(p.aciklama || '').trim() ? 'Planın açıklamasını görün ve değiştirin. Eski açıklama kayıtta saklanır.' : 'Planın açıklamasını (brief) yazın.'}">${String(p.aciklama || '').trim() ? '✎ Açıklamayı değiştir' : '✎ Açıklama yaz'}</button>${String(p.aciklama || '').trim() ? `<button class="brief-btn" data-duzelt="${p.id}" title="Yalnızca yazım yanlışı için: plan üzerinde çalışılıyor olsa da revize olmaz, onay beklemez.">✎ Yazımı düzelt</button>` : ''}` : ''}</div></td>
-          <td><span class="durum ${sinif}">${ad}</span>${revizeSayisi(p.id) ? `<span class="rev-balon" title="Bu plan için ${revizeSayisi(p.id)} kez revize istediniz">${revizeSayisi(p.id)}</span>` : ''}${s === 'ipt' ? '<small class="gizli-not">onaylandı sayılır</small>' : ''}${planIzi(p.id).length ? `<button class="gecmis-btn" data-gecmis="${p.id}" title="Bu planla ilgili verdiğiniz kararların ve açıklama değişikliklerinin kaydı (yalnızca görüntülenir)">Geçmiş (${planIzi(p.id).length})</button>` : ''}</td>${P.ayar.tahminAcik ? `<td class="tt">${p.tahmin ? tarih(p.tahmin) + '<small>tahmini</small>' : '<small>—</small>'}</td>` : ''}
+          <td class="acik">${d.onizlemeler?.get(p.id) ? (d.onizlemeler.get(p.id).kaynak === 'plate' || (d.onizlemeler.get(p.id).dosyalar || []).some((f) => f.plate) ? `<button class="izle-btn" data-izle="${p.id}" title="Animasal çizerek göstermenizi istedi: ham görüntünün küçük kopyası açılır, kareye çizip not yazarak gönderin (plan revize olmaz)">✏ Çizerek göster</button>` : `<button class="izle-btn" data-izle="${p.id}" title="${onizlemede(p) ? 'Önizleme: plan henüz gönderilmedi; bu sıkıştırılmış küçük bir kopya (teslim dosyası değildir). İzleyip kareye çizerek revize isteyebilirsiniz; onay, plan gönderilince' : "Önizleme: render'ın sıkıştırılmış küçük kopyası (teslim dosyası değildir). İzleyip kareye çizerek not bırakabilir, revize isteyebilirsiniz"}">▶ Önizleme</button>`) : ''}${esc(p.aciklama)}${(bagli.get(p.id) || []).map((x) => `<span class="bagli">↳ ${esc(String(x.no).split(' ')[0])} · ${esc(x.aciklama)} (aynı plan)</span>`).join('')}${p.animasalNot ? `<span class="not">Animasal notu: ${esc(p.animasalNot)}</span>` : ''}${(() => { const q = animasalSoru(p.id); return q ? `<span class="pmusteri soru" style="color:var(--rev,#e06666)">Animasal soruyor: ${esc(q.metin.replace(/^⚠ Animasal soruyor · [^:]*: /, ''))} <button class="btn" data-msj="${p.id}" title="Bu plan hakkında Animasal'a cevap yazın">Cevapla</button></span>` : '' })()}${p.musteriNot ? `<span class="pmusteri">Sizin notunuz: ${esc(p.musteriNot)}</span>` : ''}${bekleyenKarar(p.id) ? '<span class="pmusteri">Animasal\'a iletiliyor…</span>' : ''}${(() => { const bi = bekleyenBrief(p.id); return bi ? `<span class="pmusteri">${bi.durum === 'ortak' ? 'Açıklama değişikliğiniz: plan üzerinde çalışıldığı için Animasal\'ın onayı bekleniyor' : 'Açıklamanız Animasal\'a iletiliyor…'} · “${esc(String(bi.veri?.aciklama || '').slice(0, 120))}”</span>` : '' })()}${(() => { const ts = taslakOf(p.id); return ts ? `<span class="pmusteri taslak-et">${ts.duzelt ? 'Yazım düzeltmesi' : 'Açıklama değişikliği'} listede, henüz gönderilmedi · “${esc(ts.aciklama.slice(0, 120))}” <button class="btn kucuk" data-tsilp="${p.id}" title="Bu açıklamayı listeden siler; Animasal'a hiçbir şey gitmez">Sil</button></span>` : '' })()}${(() => { const ps = planSilIstek(p.id); if (ps && ['yeni', 'isleniyor'].includes(ps.durum)) return '<span class="pmusteri">Silme isteğiniz Animasal\'a iletiliyor…</span>'; if (ps && ps.durum === 'red') return `<span class="pmusteri" style="color:var(--rev,#e06666)">Silinmedi: ${esc(ps.cevap?.not || '')}</span>`; return '' })()}<div class="plan-dug menu-kaynak">${s === 'sira' && sayfadanEklendi(p) && !planSilIstek(p.id, true) ? `<button class="brief-btn" data-plansil="${p.id}" title="Bu planı yanlışlıkla eklediyseniz silin. Yalnızca bu sayfadan eklenen ve üzerinde henüz çalışılmamış plan silinir.">Planı sil</button>` : ''}${d.sayfaAyar?.briefYaz && s !== 'ipt' ? `<button class="brief-btn" data-brief="${p.id}" title="${String(p.aciklama || '').trim() ? 'Planın açıklamasını görün ve değiştirin. Eski açıklama kayıtta saklanır.' : 'Planın açıklamasını (brief) yazın.'}">${String(p.aciklama || '').trim() ? '✎ Açıklamayı değiştir' : '✎ Açıklama yaz'}</button>${String(p.aciklama || '').trim() ? `<button class="brief-btn" data-duzelt="${p.id}" title="Yalnızca yazım yanlışı için: plan üzerinde çalışılıyor olsa da revize olmaz, onay beklemez.">✎ Yazımı düzelt</button>` : ''}` : ''}</div></td>
+          <td><span class="durum ${sinif}">${ad}</span>${revizeSayisi(p.id) ? `<span class="rev-balon" title="Bu plan için ${revizeSayisi(p.id)} kez revize istediniz">${revizeSayisi(p.id)}</span>` : ''}${s === 'ipt' ? '<small class="gizli-not">onaylandı sayılır</small>' : ''}${planIzi(p.id).length ? `<button class="gecmis-btn menu-kaynak" data-gecmis="${p.id}" title="Bu planla ilgili verdiğiniz kararların ve açıklama değişikliklerinin kaydı (yalnızca görüntülenir)">Geçmiş (${planIzi(p.id).length})</button>` : ''}</td>${P.ayar.tahminAcik ? `<td class="tt">${p.tahmin ? tarih(p.tahmin) + '<small>tahmini</small>' : '<small>—</small>'}</td>` : ''}
           <td>${['ipt', 'ok'].includes(s) ? '' : `<button class="acilbtn" data-acil="${p.id}" aria-pressed="${p.acil}">ACİL</button>`}</td>
-          <td>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : s === 'oniz' ? '<small class="gizli-not">Önizleme · ▶ ile izleyip revize isteyebilirsiniz; onay, plan gönderilince</small>' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn" data-msj="${p.id}">Bu plan hakkında yaz</button></td></tr>` }
+          <td><button class="uc-btn" data-uc="${p.id}" aria-haspopup="menu" aria-label="${esc(String(p.no).split(' ')[0])} için işlemler" title="Bu planın bütün işlemleri (satıra sağ tıklayınca da açılır)">⋯</button>${karar ? `<div class="karar"><button class="k-ok" data-k="ok" data-p="${p.id}">Onayla</button><button class="k-rev" data-k="rev" data-p="${p.id}">Revize</button><button class="k-eks" data-k="eks" data-p="${p.id}">Eksik</button></div>` : s === 'ok' ? `<div class="karar"><button class="k-rev" data-k="rev" data-p="${p.id}" title="Onayı geri alır, plan revizeye döner">Revize iste</button></div><small class="gizli-not">Onayı geri alır</small>` : s === 'ipt' ? '' : s === 'oniz' ? '<small class="gizli-not">Önizleme · ▶ ile izleyip revize isteyebilirsiniz; onay, plan gönderilince</small>' : '<small class="gizli-not">Gönderilince karar verilir</small>'}${geriAlDugme(p, s)}<div id="not-${p.id}"></div><button class="msj-btn menu-kaynak" data-msj="${p.id}">Bu plan hakkında yaz</button></td></tr>` }
   const sutun = P.ayar.tahminAcik ? 7 : 6
   d.ustSecilebilir = gorSec.map((p) => p.id)
   const acil = planlar().filter((p) => p.acil).length
@@ -704,6 +704,111 @@ function baglantilar() {
     notKutusu(x.dataset.p, x.dataset.k)
   }))
 }
+
+// 16.12 (Aytaç onayladı, maket https://claude.ai/artifact/Ug8NH8NuEiErw1UKsPmx6J): plan satırında sağ tık ve ⋯ menüsü.
+// Menü o an satırda bulunan (gizlenmiş olanlar dahil) düğmelerden kurulur; her madde o düğmeye basar, kurallar satırla aynı kalır.
+// Birden çok plan seçiliyken seçili bir satırda açılırsa yalnızca toplu yapılabilenler çıkar: Onayla / Revize / Eksik, ACİL.
+function menuKapat() {
+  document.querySelectorAll('.pp-menu').forEach((x) => x.remove())
+  document.querySelectorAll('.uc-btn[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false'))
+}
+async function topluAcil(idler) {
+  const k = pencere(`<h3>${idler.length} plan · ACİL</h3><div>Seçilen <b>${idler.length} plan</b> ACİL işaretlenir ve Animasal'a iletilir. Acil sınırı (${d.proje.ayar.acilSinir}) aşılırsa sınırın üstündekiler için Animasal'la ortak karar isteği gider.</div><div class="satir"><button class="btn" data-v>Vazgeç</button><button class="btn ana" data-e>${idler.length} planı ACİL yap</button></div>`)
+  k.querySelector('[data-v]').onclick = () => k.remove()
+  k.querySelector('[data-e]').onclick = async () => {
+    k.remove()
+    let hata = 0, ortak = 0
+    for (const id of idler) {
+      const r = await sb.rpc('musteri_istek', { p_pid: d.pid, p_bolum: d.bolum, p_plan: id, p_tur: 'acil', p_veri: { acil: true }, p_kim: al('pp-kim') || null })
+      if (r.error) hata++; else if (r.data?.ortak) ortak++
+    }
+    await yukle()
+    tost(hata ? `${idler.length - hata} plan ACİL yapıldı, ${hata} plan yapılamadı` : ortak ? `${idler.length - ortak} plan ACİL yapıldı; ${ortak} plan için acil sınırı doldu, Animasal'la ortak karar isteği gönderildi` : `${idler.length} plan ACİL yapıldı · Animasal'a iletildi`)
+  }
+}
+function planMenusu(id, x, y, ucBtn) {
+  menuKapat()
+  const tr = document.querySelector(`tr[data-plan="${CSS.escape(id)}"]`)
+  const pl = planlar().find((p) => p.id === id)
+  if (!tr || !pl) return
+  const kaynak = (sec) => document.querySelector(`tr[data-plan="${CSS.escape(id)}"] ${sec}`)
+  const bas = (sec) => () => { menuKapat(); const el = kaynak(sec); if (el) el.click(); else tost('Bu işlem şu an bu plan için yapılamıyor (plan değişmiş olabilir)') }
+  const oge = (simge, ad, sec, ipucu, sinif = '') => ({ simge, ad, is: typeof sec === 'function' ? sec : bas(sec), ipucu, sinif })
+  const coklu = d.secili.has(id) && d.secili.size > 1
+  let baslik, durumHtml, kararHtml = '', karar = null
+  const gruplar = []
+  if (coklu) {
+    const sec = planlar().filter((p) => d.secili.has(p.id))
+    baslik = `${sec.length} plan seçili`
+    durumHtml = '<span class="durum ppm-toplu">toplu</span>'
+    const kn = sec.filter((p) => ['gon', 'rev', 'eks', 'ok'].includes(gorunenDurum(p))).length
+    if (kn) karar = { baslik: `KARAR · seçilen ${kn} plana`, ok: () => { menuKapat(); topluKarar('ok') }, rev: () => { menuKapat(); topluKarar('rev') }, eks: () => { menuKapat(); topluKarar('eks') } }
+    const acilHedef = sec.filter((p) => !['ipt', 'ok'].includes(gorunenDurum(p)) && !p.acil).map((p) => p.id)
+    if (acilHedef.length) gruplar.push({ ad: 'PLAN', ogeler: [oge('!', `ACİL yap (${acilHedef.length})`, () => { menuKapat(); topluAcil(acilHedef) }, 'Seçilen planlar öne alınsın diye Animasal\'a iletilir')] })
+    gruplar.push({ ad: 'SEÇİM', ogeler: [oge('✕', 'Seçimi kaldır', () => { menuKapat(); d.secili.clear(); ciz() }, 'Kutuların işaretini kaldırır; hiçbir şey gönderilmez')] })
+  } else {
+    const s = gorunenDurum(pl), [dAd, dSinif] = DURUM[s] || DURUM.cal
+    baslik = String(pl.no).split(' ')[0]
+    durumHtml = `<span class="durum ${dSinif}">${dAd}</span>`
+    if (kaynak('[data-k="ok"]')) karar = { baslik: 'KARAR', ok: bas('[data-k="ok"]'), rev: bas('[data-k="rev"]'), eks: bas('[data-k="eks"]') }
+    const izle = []
+    const iz = kaynak('[data-izle]')
+    if (iz) izle.push(/Çizerek/.test(iz.textContent) ? oge('✏', 'Çizerek göster', '[data-izle]', 'Kareye çizip not yazarak gönderirsiniz (plan revize olmaz)') : oge('▶', 'Önizlemeyi izle', '[data-izle]', 'Önizleme açılır; kareye çizip not yazarak revize isteyebilirsiniz'))
+    if (s === 'ok' && kaynak('[data-k="rev"]')) izle.push(oge('↺', 'Revize iste (onayı geri al)', '[data-k="rev"]', 'Onay geri alınır, plan revizeye döner'))
+    if (kaynak('[data-geri]')) izle.push(oge('↶', 'Revizeyi geri al', '[data-geri]', 'Yanlışlıkla verdiğiniz revizeyi geri almak için Animasal\'a istek gider'))
+    if (kaynak('[data-gericek]')) izle.push(oge('↶', 'Kararı geri çek (Animasal\'a gitmesin)', '[data-gericek]', 'Kararınız Animasal\'a işlenmeden geri çekilir'))
+    if (izle.length) gruplar.push({ ad: 'İZLE VE DÜZELT', ogeler: izle })
+    const ack = []
+    const br = kaynak('[data-brief]')
+    if (br) ack.push(oge('✎', br.textContent.replace('✎', '').trim(), '[data-brief]', br.title))
+    if (kaynak('[data-duzelt]')) ack.push(oge('Aa', 'Yazımı düzelt', '[data-duzelt]', 'Yalnızca yazım yanlışı için: revize olmaz, onay beklemez'))
+    if (ack.length) gruplar.push({ ad: 'AÇIKLAMA', ogeler: ack })
+    const plan = []
+    const ac = kaynak('[data-acil]')
+    if (ac) plan.push(oge('!', ac.getAttribute('aria-pressed') === 'true' ? "ACİL'i kaldır" : 'ACİL yap', '[data-acil]', 'Plan öne alınsın diye Animasal\'a iletilir'))
+    if (kaynak('.msj-btn[data-msj]')) plan.push(oge('✉', 'Bu plan hakkında yaz', '.msj-btn[data-msj]', 'Sağdaki mesaj kutusu bu plan için açılır'))
+    const gc = kaynak('[data-gecmis]')
+    if (gc) plan.push(oge('◷', gc.textContent.trim(), '[data-gecmis]', 'Kararlarınızın ve açıklama değişikliklerinin kaydı (yalnızca görüntülenir)'))
+    if (plan.length) gruplar.push({ ad: 'PLAN', ogeler: plan })
+    if (kaynak('[data-plansil]')) gruplar.push({ ad: '', ogeler: [oge('✕', 'Planı sil…', '[data-plansil]', 'Sorulur; yalnızca bu sayfadan eklenmiş, üzerinde henüz çalışılmamış plan silinir', 'tehlike')] })
+  }
+  const m = document.createElement('div')
+  m.className = 'pp-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', baslik + ' · işlemler'); m.dataset.plan = id
+  if (karar) kararHtml = `<div class="ppm-grup"><div class="ppm-baslik">${esc(karar.baslik)}</div><div class="ppm-karar"><button role="menuitem" class="k-ok" data-mk="ok">Onayla</button><button role="menuitem" class="k-rev" data-mk="rev">Revize…</button><button role="menuitem" class="k-eks" data-mk="eks">Eksik…</button></div></div>`
+  const tum = gruplar.flatMap((g) => g.ogeler)
+  m.innerHTML = `<div class="ppm-ust"><b>${esc(baslik)}</b>${durumHtml}</div>${kararHtml}${gruplar.map((g) => `<div class="ppm-grup">${g.ad ? `<div class="ppm-baslik">${esc(g.ad)}</div>` : ''}${g.ogeler.map((o) => `<button role="menuitem" class="ppm-oge ${o.sinif}" data-mi="${tum.indexOf(o)}" title="${esc(o.ipucu || '')}"><i aria-hidden="true">${esc(o.simge)}</i><span>${esc(o.ad)}</span></button>`).join('')}</div>`).join('')}${!karar && !tum.length ? '<div class="ppm-grup gizli-not" style="padding:10px 12px">Bu plan için şu an yapılacak bir işlem yok.</div>' : ''}`
+  m.querySelectorAll('[data-mi]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); tum[+b.dataset.mi].is() }))
+  if (karar) m.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); karar[b.dataset.mk]() }))
+  m.oncontextmenu = (e) => e.preventDefault()
+  m.onkeydown = (e) => {
+    const l = [...m.querySelectorAll('button')], i = l.indexOf(document.activeElement)
+    if (e.key === 'Escape') { e.preventDefault(); menuKapat(); (ucBtn || tr).focus?.() }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus() }
+  }
+  document.body.appendChild(m)
+  const W = window.innerWidth, H = window.innerHeight, r = m.getBoundingClientRect()
+  const sol = ucBtn ? x - r.width : x
+  m.style.left = Math.max(8, Math.min(sol, W - r.width - 8)) + 'px'
+  m.style.top = (y + r.height > H - 8 ? Math.max(8, (ucBtn ? ucBtn.getBoundingClientRect().top - 4 : y) - r.height) : y) + 'px'
+  if (ucBtn) ucBtn.setAttribute('aria-expanded', 'true')
+  m.querySelector('button')?.focus({ preventScroll: true })
+}
+document.addEventListener('contextmenu', (e) => {
+  const tr = e.target.closest?.('tr[data-plan]')
+  if (!tr || e.target.closest('input,textarea,select,a,.pp-menu') || window.getSelection()?.toString()) return
+  e.preventDefault(); planMenusu(tr.dataset.plan, e.clientX, e.clientY)
+})
+document.addEventListener('click', (e) => {
+  const u = e.target.closest?.('[data-uc]')
+  if (!u) return
+  e.stopPropagation()
+  if (document.querySelector('.pp-menu')?.dataset.plan === u.dataset.uc) return menuKapat()
+  const r = u.getBoundingClientRect(); planMenusu(u.dataset.uc, r.right, r.bottom + 4, u)
+})
+document.addEventListener('mousedown', (e) => { if (!e.target.closest?.('.pp-menu,[data-uc]')) menuKapat() }, true)
+window.addEventListener('resize', menuKapat)
+window.addEventListener('scroll', (e) => { if (!e.target.closest?.('.pp-menu')) menuKapat() }, true)
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.pp-menu')) menuKapat() })
 
 basla()
 
@@ -1098,6 +1203,7 @@ function turAdimlari() {
     planEkle && { hedef: () => $('#lGonder'), hazirla: liste, metin: 'Bütün planlar bitince Onayla ve gönder: liste Animasal\'a tek seferde gelir. O zamana kadar yazdıklarınız bu tarayıcıda saklanır.' },
     { hedef: () => $('#linkForm'), hazirla: listeKapat, metin: 'Görüntüleri WeTransfer\'e yükleyin, linkini buraya yapıştırıp Ekle\'ye basın. Link doğrudan Animasal\'a gelir. Dosya adları plan numarasıyla başlasın.' },
     { hedef: () => $('.karar') || $('#kalanlar')?.closest('.kart')?.querySelector('thead'), hazirla: listeKapat, metin: 'Animasal bir planı gönderince durumu "Onayınızı bekliyor" olur. Satırdan Onayla, Revize (notunuzla) ya da Eksik deyin. ACİL ile planı öne aldırabilirsiniz.' },
+    { hedef: () => $('.uc-btn'), hazirla: listeKapat, metin: 'Her plan satırının sonundaki ⋯ ya da satıra sağ tık: o planla yapabileceğiniz her şey orada (açıklamayı değiştir, yazımı düzelt, geçmiş, bu plan hakkında yaz, ACİL). Birkaç planı soldaki kutularla seçip birine sağ tıklarsanız Onayla, Revize, Eksik ve ACİL seçilenlerin hepsine uygulanır.' },
     { hedef: () => $('#kalanlar'), hazirla: listeKapat, metin: 'Revize ve eksiklerinizi işaretledikten sonra Kalanları onayla: onayınızı bekleyen bütün planlar tek tıkla onaylanır.' },
     { hedef: () => $('#refAc') || $('#refForm'), hazirla: listeKapat, metin: 'Referans / örnek videoları bu kırmızı düğmeyle ayrı bir linkle gönderin. Plan açılmaz, Animasal\'a bildirim olarak gider. Plan görüntüleri her zaman yukarıdaki Bölüm linklerine.' },
     { hedef: () => kartOf('Animasal teslimleri'), hazirla: listeKapat, metin: 'Bizim gönderdiğimiz teslim linkleri burada. İndirdikten sonra "indirildi" kutusunu işaretleyin.' },
@@ -1110,6 +1216,9 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-16-sagtik', tarih: '16.12', adimlar: () => [
+    { hedef: () => $('.uc-btn'), metin: 'Yeni: bir planın bütün işlemleri tek yerde. Satırın sonundaki ⋯ ya da satıra sağ tık: Açıklamayı değiştir, Yazımı düzelt, Geçmiş, Bu plan hakkında yaz, ACİL. Onayla / Revize / Eksik ve ▶ Önizleme satırda duruyor. Birkaç planı seçip sağ tıklarsanız toplu yapılır.' }
+  ] },
   { id: '2026-12-16-referans', tarih: '16.12', adimlar: () => [
     { hedef: () => $('#refAc') || $('#refForm'), metin: 'Yeni: Referans videosu gönder. Örnek / referans videolarını buradan ayrı bir linkle gönderin; plan açılmaz, Animasal\'a bildirim olarak gider. Plan görüntüleri her zaman yukarıdaki Bölüm linklerine.' }
   ] },

@@ -293,4 +293,21 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 .ref-gonder:disabled{opacity:.45;cursor:not-allowed}
 .ref-gonderilen{margin-top:10px;font-size:13px}
 .ref-gonderilen summary{cursor:pointer;color:var(--soluk)}
-.ref-tasindi{color:var(--ok);font-weight:600}
+.ref-tasindi{color:var(--ok);font-weight:600}/* 16.12 plan satırı sağ tık / ⋯ menüsü */
+.menu-kaynak{display:none!important}
+.uc-btn{float:right;margin:0 0 4px 8px;width:34px;height:28px;border:1px solid var(--cizgi);background:var(--yuzey);color:var(--marka);border-radius:7px;font:700 16px/1 var(--f-govde);padding:0}
+.uc-btn:hover,.uc-btn[aria-expanded="true"]{background:var(--vurgu-acik)}
+.pp-menu{position:fixed;z-index:60;width:290px;max-height:calc(100vh - 16px);overflow-y:auto;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:12px;box-shadow:0 12px 32px rgba(14,34,51,.22)}
+.ppm-ust{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--yuzey2)}
+.ppm-ust b{font:800 14px var(--f-baslik);color:var(--marka)}
+.ppm-ust .durum{margin-left:auto;font-size:11px}
+.ppm-toplu{background:var(--vurgu-acik);color:var(--marka)}
+.ppm-grup{border-top:1px solid var(--cizgi);padding:6px}
+.ppm-baslik{padding:4px 8px 2px;font-size:11px;letter-spacing:.07em;font-weight:700;color:var(--soluk)}
+.ppm-karar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px 4px 2px}
+.ppm-karar button{border:0;border-radius:8px;padding:9px 0;font-weight:600;font-size:13px}
+.ppm-karar .k-ok{background:var(--ok-z);color:var(--ok)}.ppm-karar .k-rev{background:var(--rev-z);color:var(--rev)}.ppm-karar .k-eks{background:var(--eks-z);color:var(--eks)}
+.ppm-oge{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:6px;color:var(--yazi);font-size:14px}
+.ppm-oge:hover,.ppm-oge:focus-visible{background:var(--vurgu-acik);outline:none}
+.ppm-oge i{width:18px;text-align:center;font-style:normal;color:var(--soluk)}
+.ppm-oge.tehlike,.ppm-oge.tehlike i{color:var(--rev)}
