@@ -56,6 +56,66 @@ async function pushDugme() {
   } catch (e) { tost('Bildirimler açılamadı: ' + e.message) }
 }
 
+// ---- 17.12 (Aytaç): "Telefona ekle" kılavuzu: ana ekrana ekleme + bildirimleri açma, cihaza göre adımlar ----
+const androidMu = /Android/i.test(navigator.userAgent)
+let kurulumOlayi = null // Android / bilgisayar Chrome-Edge: tarayıcının "yükle" penceresi (beforeinstallprompt)
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); kurulumOlayi = e })
+window.addEventListener('appinstalled', () => { kurulumOlayi = null; tost('Sayfa ana ekrana eklendi. Bundan sonra ana ekrandaki "Animasal PP" simgesinden açın.') })
+const PUSH_DURUM = {
+  acik: ['✓ Bu cihazda bildirimler açık.', 'iyi'],
+  kapali: ['Bildirimler bu cihazda henüz kapalı.', ''],
+  reddedildi: ['Bildirim izni bu cihazda reddedilmiş. Açmak için: iPhone → Ayarlar → Bildirimler → Animasal PP; Android → Ayarlar → Uygulamalar → Chrome (ya da Animasal PP) → Bildirimler; bilgisayarda adres çubuğundaki kilit simgesi → Bildirimler → İzin ver.', 'kotu'],
+  anaekran: ['iPhone\'da bildirim yalnızca ana ekrana eklenmiş sayfada çalışır: önce yukarıdaki adımlarla ekleyin, sonra ana ekrandaki "Animasal PP"den açıp buradaki düğmeye basın.', 'uyari'],
+  yok: ['Bu tarayıcı bildirimi desteklemiyor. iPhone\'da Safari (iOS 16.4 ve üstü), Android\'de Chrome, bilgisayarda Chrome / Edge kullanın.', 'uyari'],
+  bilinmiyor: ['Bildirim durumu okunamadı; sayfayı yenileyip tekrar deneyin.', 'uyari']
+}
+function telefonPenceresi(sekme) {
+  document.querySelectorAll('.perde.tel-perde').forEach((x) => x.remove())
+  const cihaz = sekme || (iosMu ? 'ios' : androidMu ? 'android' : 'pc')
+  const eklendi = anaEkrandaMi()
+  const adim = (l) => `<ol class="tel-adim">${l.map((x) => `<li>${x}</li>`).join('')}</ol>`
+  const ADIMLAR = {
+    ios: adim([
+      '<b>Safari</b> ile açın (Chrome\'da da olur ama bildirim için Safari önerilir). Adres: <span class="tel-link">' + esc(location.origin + location.pathname) + '</span>',
+      'Alttaki <b>Paylaş</b> düğmesine basın (kutudan yukarı çıkan ok <span class="tel-ikon">⬆︎</span>).',
+      'Listeyi aşağı kaydırıp <b>Ana Ekrana Ekle</b>\'ye, sonra sağ üstte <b>Ekle</b>\'ye basın.',
+      'Ana ekranda <b>Animasal PP</b> simgesi çıkar. Sayfayı bundan sonra oradan açın; bir kez Google ile giriş yapın.',
+      'Açılan sayfada üstteki <b>🔕 Bildirimleri aç</b>\'a basıp <b>İzin Ver</b> deyin. (iOS 16.4 ve üstü gerekir.)'
+    ]),
+    android: adim([
+      '<b>Chrome</b> ile açın. Adres: <span class="tel-link">' + esc(location.origin + location.pathname) + '</span>',
+      kurulumOlayi ? 'Aşağıdaki <b>Ana ekrana ekle</b> düğmesine basıp <b>Yükle</b> deyin.' : 'Sağ üstteki <b>⋮</b> menüsünden <b>Ana ekrana ekle</b> (ya da <b>Uygulamayı yükle</b>) seçin, sonra <b>Ekle / Yükle</b>.',
+      'Ana ekranda <b>Animasal PP</b> simgesi çıkar. Sayfayı bundan sonra oradan açabilirsiniz.',
+      'Üstteki <b>🔕 Bildirimleri aç</b>\'a basıp <b>İzin ver</b> deyin. (Android\'de ana ekrana eklemeden de bildirim çalışır.)'
+    ]),
+    pc: adim([
+      '<b>Chrome</b> ya da <b>Edge</b> kullanın.',
+      kurulumOlayi ? 'İsterseniz aşağıdaki <b>Uygulama olarak yükle</b> ile sayfayı ayrı pencerede açılan bir uygulama yapın.' : 'İsterseniz adres çubuğunun sağındaki <b>yükle</b> simgesiyle (ekran + aşağı ok) sayfayı uygulama olarak yükleyin. Şart değil.',
+      'Üstteki <b>🔕 Bildirimleri aç</b>\'a basıp tarayıcının sorusuna <b>İzin ver</b> deyin. Sayfa kapalıyken de bilgisayarın köşesinde bildirim çıkar (tarayıcı açıksa).'
+    ])
+  }
+  const [pd, pr] = PUSH_DURUM[d.push] || PUSH_DURUM.bilinmiyor
+  const k = pencere(`<h3>📱 Telefona ekle ve bildirimleri aç</h3>
+    <p class="gizli-not" style="margin:0">Bildirim açıkken Animasal size mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince telefonunuza haber gelir; sayfayı açık tutmanıza gerek kalmaz.</p>
+    <div class="tel-sekmeler">${[['ios', 'iPhone'], ['android', 'Android'], ['pc', 'Bilgisayar']].map(([k2, ad]) => `<button class="btn ${k2 === cihaz ? 'ana' : ''}" data-telsek="${k2}">${ad}</button>`).join('')}</div>
+    ${eklendi && cihaz !== 'pc' ? '<div class="tel-durum iyi">✓ Sayfa şu an ana ekrandan açılmış.</div>' : ''}
+    ${ADIMLAR[cihaz]}
+    ${kurulumOlayi && cihaz !== 'ios' ? `<button class="btn ana" id="telYukle">${cihaz === 'pc' ? 'Uygulama olarak yükle' : 'Ana ekrana ekle'}</button>` : ''}
+    <div class="tel-durum ${pr}"><b>Bu cihazda bildirim:</b> ${esc(pd)}</div>
+    <div class="satir" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+      ${['kapali', 'acik'].includes(d.push) ? `<button class="btn ${d.push === 'acik' ? '' : 'ana'}" id="telBildirim">${d.push === 'acik' ? 'Deneme bildirimi gönder' : '🔔 Bildirimleri aç'}</button>` : ''}
+      <button class="btn" id="telKopya">Adresi kopyala</button>
+      <button class="btn" id="telKapat">Kapat</button></div>`)
+  k.classList.add('tel-perde')
+  k.querySelectorAll('[data-telsek]').forEach((x) => { x.onclick = () => telefonPenceresi(x.dataset.telsek) })
+  k.querySelector('#telKapat').onclick = () => k.remove()
+  k.querySelector('#telKopya').onclick = () => navigator.clipboard?.writeText(location.origin + location.pathname).then(() => tost('Adres kopyalandı; telefona gönderip orada açın.'), () => tost('Kopyalanamadı: ' + location.origin + location.pathname))
+  const y = k.querySelector('#telYukle')
+  if (y) y.onclick = async () => { const o = kurulumOlayi; if (!o) return; o.prompt(); const c = await o.userChoice.catch(() => null); kurulumOlayi = null; if (c?.outcome !== 'accepted') tost('Eklenmedi. İsterseniz menüden tekrar deneyin.'); telefonPenceresi(cihaz) }
+  const b = k.querySelector('#telBildirim')
+  if (b) b.onclick = async () => { if (d.push === 'acik') { const r2 = await sb.rpc('musteri_push_dene'); tost(r2.error ? 'Olmadı: ' + r2.error.message : 'Deneme bildirimi gönderildi; birkaç saniye içinde gelmeli.') } else { await pushDugme(); telefonPenceresi(cihaz) } }
+}
+
 // 28.11 (Aytaç): linkler en yeni üstte (zamanı olmayan en altta)
 function yeniUstte(l, z) { return [...l].sort((a, b) => (Date.parse(z(b)) || 0) - (Date.parse(z(a)) || 0)) }
 function tost(m) { document.querySelectorAll('.tost').forEach((x) => x.remove()); const t = document.createElement('div'); t.className = 'tost'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3500) }
@@ -448,7 +508,7 @@ function ciz() {
   $('#kok').innerHTML = `
   <header class="ust"><div class="dis"><img class="logo" alt="Animasal" src="logo.png"><div class="marka">Animasal <small>Post prod paneli</small></div>
     <div class="proje"><select id="proje" aria-label="Proje">${d.giris.projeler.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${esc(p.ad)}</option>`).join('')}</select>
-    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="${d.ses ? 'Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince ses çalar (sekme arkadayken de). Kapatmak için basın.' : 'Ses kapalı. Açınca Animasal mesajında, sorusunda ve teslim linkinde ses çalar.'}">${d.ses ? '🔊 Ses açık' : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}<button class="btn" id="ppTur" title="Sayfanın nasıl kullanılacağını adım adım gösterir">❓ Nasıl kullanılır?</button><button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
+    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="${d.ses ? 'Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince ses çalar (sekme arkadayken de). Kapatmak için basın.' : 'Ses kapalı. Açınca Animasal mesajında, sorusunda ve teslim linkinde ses çalar.'}">${d.ses ? '🔊 Ses açık' : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}${anaEkrandaMi() && d.push === 'acik' ? '' : '<button class="btn" id="ppTelefon" title="Sayfayı telefonun ana ekranına ekleme ve bildirimleri açma adımları">📱 Telefona ekle</button>'}<button class="btn" id="ppTur" title="Sayfanın nasıl kullanılacağını adım adım gösterir">❓ Nasıl kullanılır?</button><button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
@@ -580,6 +640,7 @@ function baglantilar() {
   $('#proje').onchange = (e) => { d.pid = e.target.value; d.bolum = null; yukle(); nabiz() }
   $('#cikis').onclick = async () => { await sb.auth.signOut(); location.reload() }
   if ($('#ppPush')) $('#ppPush').onclick = () => pushDugme()
+  if ($('#ppTelefon')) $('#ppTelefon').onclick = () => telefonPenceresi()
   $('#ara').oninput = (e) => { d.ara = e.target.value; ciz(); $('#ara').focus(); $('#ara').setSelectionRange(d.ara.length, d.ara.length) }
   $('#mpKim').onchange = (e) => { sakla('pp-kim', e.target.value.trim()); nabiz() }
   const sesDegistir = () => { d.ses = !d.ses; sakla('pp-ses', d.ses ? '1' : '0'); if (d.ses) { ses('soru', true); tost('Ses açık: Animasal soru sorunca bu ses çalar. Mesajda ve teslim linkinde daha kısa sesler.') } else tost('Ses kapalı.'); ciz() }
@@ -1208,6 +1269,8 @@ function turAdimlari() {
     { hedef: () => $('#refAc') || $('#refForm'), hazirla: listeKapat, metin: 'Referans / örnek videoları bu kırmızı düğmeyle ayrı bir linkle gönderin. Plan açılmaz, Animasal\'a bildirim olarak gider. Plan görüntüleri her zaman yukarıdaki Bölüm linklerine.' },
     { hedef: () => kartOf('Animasal teslimleri'), hazirla: listeKapat, metin: 'Bizim gönderdiğimiz teslim linkleri burada. İndirdikten sonra "indirildi" kutusunu işaretleyin.' },
     { hedef: () => (d.mpKapali ? $('#mpAcKapa') : $('#mpForm')), hazirla: listeKapat, metin: 'Buradan yazdıklarınızı anında görürüz; WhatsApp\'a gerek yok. Enter gönderir, Shift+Enter yeni satır. Ortak hesapta "Yazan" kutusuna adınızı yazın.' },
+    { hedef: () => $('#ppTelefon'), hazirla: listeKapat, metin: '📱 Telefona ekle: sayfayı telefonunuzun ana ekranına uygulama gibi ekleyin. Düğme iPhone, Android ve bilgisayar için adım adım gösterir.' },
+    { hedef: () => $('#ppPush'), hazirla: listeKapat, metin: 'Bildirimleri aç: Animasal mesaj yazınca, plan için soru sorunca ve teslim linki gönderince telefonunuza haber gelir. iPhone\'da önce ana ekrana ekleyin, sonra ana ekrandaki simgeden açıp buraya basın.' },
     { hedef: () => $('#ppTur'), hazirla: listeKapat, metin: 'Bu kılavuzu istediğiniz zaman buradan yeniden açabilirsiniz.' }
   ].filter(Boolean)
 }
@@ -1216,6 +1279,10 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-17-telefon', tarih: '17.12', adimlar: () => [
+    { hedef: () => $('#ppTelefon'), metin: 'Yeni: 📱 Telefona ekle. Sayfayı telefonunuzun ana ekranına ekleyip bildirimleri açın; Animasal mesaj yazınca, soru sorunca ve teslim linki gönderince telefonunuza haber gelir. Düğme adımları gösterir.' },
+    { hedef: () => $('#ppPush'), metin: 'Bildirimleri buradan açarsınız (iPhone\'da önce ana ekrana ekleyin, sonra ana ekrandaki simgeden açıp basın).' }
+  ] },
   { id: '2026-12-16-sagtik', tarih: '16.12', adimlar: () => [
     { hedef: () => $('.uc-btn'), metin: 'Yeni: bir planın bütün işlemleri tek yerde. Satırın sonundaki ⋯ ya da satıra sağ tık: Açıklamayı değiştir, Yazımı düzelt, Geçmiş, Bu plan hakkında yaz, ACİL. Onayla / Revize / Eksik ve ▶ Önizleme satırda duruyor. Birkaç planı seçip sağ tıklarsanız toplu yapılır.' }
   ] },

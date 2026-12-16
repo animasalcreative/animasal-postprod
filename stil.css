@@ -311,3 +311,13 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 .ppm-oge:hover,.ppm-oge:focus-visible{background:var(--vurgu-acik);outline:none}
 .ppm-oge i{width:18px;text-align:center;font-style:normal;color:var(--soluk)}
 .ppm-oge.tehlike,.ppm-oge.tehlike i{color:var(--rev)}
+
+/* 17.12 Telefona ekle penceresi */
+.tel-sekmeler{display:flex;gap:6px;flex-wrap:wrap}
+.tel-adim{margin:0;padding-left:22px;display:grid;gap:8px;line-height:1.45}
+.tel-link{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all;background:var(--yuzey2);padding:1px 5px;border-radius:5px}
+.tel-ikon{display:inline-block;border:1px solid var(--cizgi);border-radius:5px;padding:0 5px}
+.tel-durum{border-radius:8px;padding:8px 10px;font-size:13px;background:var(--yuzey2);line-height:1.45}
+.tel-durum.iyi{background:var(--ok-z,#e2f3e9);color:var(--ok,#2e8b57)}
+.tel-durum.uyari{background:var(--eks-z,#fcefdf)}
+.tel-durum.kotu{background:var(--rev-z,#fbe6e4)}
