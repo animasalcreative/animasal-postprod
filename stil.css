@@ -322,3 +322,7 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 .tel-durum.iyi{background:var(--ok-z,#e2f3e9);color:var(--ok,#2e8b57)}
 .tel-durum.uyari{background:var(--eks-z,#fcefdf)}
 .tel-durum.kotu{background:var(--rev-z,#fbe6e4)}
+
+/* 19.12 son önizlemenin tarihi */
+.oniz-tarih{display:inline-block;margin:0 8px 0 -4px;font-size:11px;color:var(--soluk,#8a8a8a);vertical-align:middle;white-space:nowrap}
+.oniz-tarih.eski{color:var(--rev,#e06666);font-weight:600}
