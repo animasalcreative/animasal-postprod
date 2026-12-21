@@ -10,7 +10,7 @@ const al = (k) => { try { return localStorage.getItem(k) } catch { return null }
 const tarih = (t) => (t ? new Date(t).toLocaleString('tr-TR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
 
 const sb = supabase.createClient(window.AP_AYAR.url, window.AP_AYAR.anahtar, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, storageKey: 'pp-oturum' } })
-const d = { giris: null, proje: null, pid: al('pp-proje'), bolum: null, gorunum: 'plan', suzgec: null, ara: '', mpKapali: al('pp-mesaj-kapali') === '1', mpPlan: null, sonMesaj: 0, ses: al('pp-ses') !== '0', secili: new Set(), okAcik: false }
+const d = { giris: null, proje: null, pid: al('pp-proje'), bolum: null, gorunum: 'plan', suzgec: null, ara: '', mpKapali: al('pp-mesaj-kapali') === '1', mpPlan: null, sonMesaj: 0, ses: al('pp-ses') !== '0', sesSet: al('pp-ses-set') === 'belirgin' ? 'belirgin' : 'hafif', secili: new Set(), okAcik: false }
 
 // ---- telefon bildirimi (web push, 28.11): Animasal mesaj yazınca ve teslim linki gönderince ----
 // iPhone'da yalnızca ana ekrana eklenmiş sayfada (iOS 16.4+). Abonelik: musteri_push_abone (app/supabase/postprod-bildirim.sql)
@@ -126,16 +126,23 @@ const SESLER = {
   soru: [[1175, 0, 0.16, 'square', 0.07], [880, 0.18, 0.16, 'square', 0.07], [1175, 0.36, 0.24, 'square', 0.07], [1175, 0.8, 0.16, 'square', 0.07], [880, 0.98, 0.16, 'square', 0.07], [1175, 1.16, 0.3, 'square', 0.07]],
   teslim: [[523, 0, 0.3, 'triangle', 0.22], [659, 0.12, 0.3, 'triangle', 0.22], [784, 0.24, 0.3, 'triangle', 0.22], [1047, 0.36, 0.5, 'triangle', 0.24]]
 }
+// 21.12 (Aytaç: "seçilebilir daha belirgin uyarı sesi"): Hafif (yukarıdaki) / Belirgin set; seçim bu tarayıcıda (pp-ses-set)
+const SESLER_BELIRGIN = {
+  mesaj: [[988, 0, 0.25, 'triangle', 0.45], [1319, 0.14, 0.35, 'triangle', 0.45], [988, 0.6, 0.25, 'triangle', 0.45], [1319, 0.74, 0.4, 'triangle', 0.45]],
+  soru: [[1568, 0, 0.5, 'sine', 0.42], [784, 0, 0.6, 'triangle', 0.32], [1568, 0.6, 0.5, 'sine', 0.42], [784, 0.6, 0.6, 'triangle', 0.32], [1568, 1.4, 0.5, 'sine', 0.42], [784, 1.4, 0.6, 'triangle', 0.32], [1568, 2, 0.7, 'sine', 0.42], [784, 2, 0.9, 'triangle', 0.32]],
+  teslim: [[523, 0, 0.3, 'square', 0.14], [659, 0.15, 0.3, 'square', 0.14], [784, 0.3, 0.3, 'square', 0.14], [1047, 0.45, 0.8, 'square', 0.16], [523, 0, 0.8, 'triangle', 0.3], [1047, 0.45, 1, 'triangle', 0.34]]
+}
 let ac = null, sonSes = 0
 function sesBaglam() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {}) } catch {} return ac }
-function ses(tur = 'mesaj', zorla = false) {
+function ses(tur = 'mesaj', zorla = false, set = null) {
   if (!d.ses && !zorla) return
   if (!zorla && Date.now() - sonSes < 800) return
   sonSes = Date.now()
   try {
     const c = sesBaglam(); if (!c) return
     const t = c.currentTime + 0.02
-    for (const [f, b, s, dalga, duzey] of SESLER[tur] || SESLER.mesaj) {
+    const liste = (set || d.sesSet) === 'belirgin' ? SESLER_BELIRGIN : SESLER
+    for (const [f, b, s, dalga, duzey] of liste[tur] || liste.mesaj) {
       const o = c.createOscillator(), g = c.createGain(); o.type = dalga; o.frequency.value = f
       g.gain.setValueAtTime(0, t + b); g.gain.linearRampToValueAtTime(duzey, t + b + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + b + s)
       o.connect(g).connect(c.destination); o.start(t + b); o.stop(t + b + s + 0.02)
@@ -515,7 +522,7 @@ function ciz() {
   $('#kok').innerHTML = `
   <header class="ust"><div class="dis"><img class="logo" alt="Animasal" src="logo.png"><div class="marka">Animasal <small>Post prod paneli</small></div>
     <div class="proje"><select id="proje" aria-label="Proje">${d.giris.projeler.map((p) => `<option value="${p.id}" ${p.id === d.pid ? 'selected' : ''}>${esc(p.ad)}</option>`).join('')}</select>
-    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="${d.ses ? 'Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince ses çalar (sekme arkadayken de). Kapatmak için basın.' : 'Ses kapalı. Açınca Animasal mesajında, sorusunda ve teslim linkinde ses çalar.'}">${d.ses ? '🔊 Ses açık' : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}${anaEkrandaMi() && d.push === 'acik' ? '' : '<button class="btn" id="ppTelefon" title="Sayfayı telefonun ana ekranına ekleme ve bildirimleri açma adımları">📱 Telefona ekle</button>'}<button class="btn" id="ppTur" title="Sayfanın nasıl kullanılacağını adım adım gösterir">❓ Nasıl kullanılır?</button><button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
+    <div class="kim"><span class="av">${esc((d.giris.eposta[0] || '?').toUpperCase())}</span>${esc(d.giris.eposta)}</div><button class="btn" id="ppSes" title="Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince çalan ses: kapalı / hafif / belirgin. Basınca seçip dinleyebilirsiniz.">${d.ses ? (d.sesSet === 'belirgin' ? '🔊 Ses: belirgin' : '🔉 Ses: hafif') : '🔇 Ses kapalı'}</button>${d.push !== 'yok' && d.push !== 'bilinmiyor' ? `<button class="btn" id="ppPush" title="Animasal mesaj yazınca ve teslim linki gönderince bu cihaza bildirim">${d.push === 'acik' ? '🔔 Bildirimler açık' : '🔕 Bildirimleri aç'}</button>` : ''}${anaEkrandaMi() && d.push === 'acik' ? '' : '<button class="btn" id="ppTelefon" title="Sayfayı telefonun ana ekranına ekleme ve bildirimleri açma adımları">📱 Telefona ekle</button>'}<button class="btn" id="ppTur" title="Sayfanın nasıl kullanılacağını adım adım gösterir">❓ Nasıl kullanılır?</button><button class="btn" id="cikis">Çıkış</button></div></div>${sorular.length ? `<div class="soru-bar" role="alert"><div class="dis"><b>⚠ Animasal ${sorular.length} plan için soru sordu, cevabınızı bekliyor:</b>${sorular.map((x) => `<button class="soru-git" data-sorugit="${x.id}" title="${esc(animasalSoru(x.id).metin)}">${x.bolum != null ? 'BLM_' + String(x.bolum).padStart(2, '0') + ' · ' : ''}${esc(String(x.no).split(' ')[0])}</button>`).join('')}<span class="gizli-not">Plana tıklayın; satırdaki “Cevapla” ile yazın.</span></div></div>` : ''}</header>
   <main class="dis">
     <nav class="sekmeler" role="tablist">${(() => { const { ust, eski } = ustBolumler(P.bolumler); return (eski.length ? `<select id="eskiBolum" class="sekme" aria-label="Eski bölümler"><option value="">Eski bölümler (${eski.length}) ▾</option>${eski.map((x) => `<option value="${x.no}" ${x.no === d.bolum ? 'selected' : ''}>${esc(x.ad || 'Bölüm ' + x.no)}${x.teslimEdildi ? ' ✓' : ''}</option>`).join('')}</select>` : '') + ust.map((x) => `<button class="sekme ${x.teslimEdildi ? 'teslim' : 'calisilan'}" role="tab" aria-selected="${x.no === d.bolum}" data-b="${x.no}" title="${x.teslimEdildi ? 'Teslim edildi' : 'Çalışılan bölüm'}">${esc(x.ad || 'Bölüm ' + x.no)}<small>${x.teslimEdildi ? '✓' : tarih(x.teslim).split(' ')[0] || ''}</small></button>`).join('') })()}</nav>
     <div class="govde"><section>
@@ -593,6 +600,22 @@ async function topluKarar(karar) {
   }
 }
 
+function sesSecimi() {
+  const sec = () => (!d.ses ? 'kapali' : d.sesSet)
+  const satir = (k, ad, acik) => `<div class="satir" style="align-items:center;gap:8px;margin:6px 0"><button class="btn${sec() === k ? ' ana' : ''}" data-sset="${k}" style="min-width:110px">${sec() === k ? '✓ ' : ''}${ad}</button><span class="gizli-not" style="flex:1">${acik}</span>${k === 'kapali' ? '' : `<button class="btn kucuk" data-dinle="${k}|mesaj">▶ Mesaj</button><button class="btn kucuk" data-dinle="${k}|soru">▶ Soru</button><button class="btn kucuk" data-dinle="${k}|teslim">▶ Teslim</button>`}</div>`
+  const k = pencere(`<h3>Uyarı sesi</h3><div class="gizli-not">Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince çalar. Seçim bu tarayıcıda saklanır. Tarayıcı, sayfaya bir kez tıklanmadan ses çaldırmaz; sekme uzun süre arkadaysa gecikebilir. Kesin haber için “Bildirimleri aç”.</div>
+    ${satir('kapali', 'Kapalı', 'Hiç ses çalmaz.')}${satir('hafif', 'Hafif', 'Kısa, yumuşak sesler.')}${satir('belirgin', 'Belirgin', 'Daha yüksek ve tekrarlı; soru sorulunca zil iki kez çalar.')}
+    <div class="satir"><button class="btn" data-v>Kapat</button></div>`)
+  k.querySelector('[data-v]').onclick = () => k.remove()
+  k.querySelectorAll('[data-dinle]').forEach((x) => (x.onclick = () => { const [set, tur] = x.dataset.dinle.split('|'); ses(tur, true, set) }))
+  k.querySelectorAll('[data-sset]').forEach((x) => (x.onclick = () => {
+    const v = x.dataset.sset
+    d.ses = v !== 'kapali'; sakla('pp-ses', d.ses ? '1' : '0')
+    if (d.ses) { d.sesSet = v; sakla('pp-ses-set', v); ses('soru', true) }
+    tost(v === 'kapali' ? 'Ses kapalı.' : v === 'belirgin' ? 'Ses: belirgin.' : 'Ses: hafif.')
+    k.remove(); ciz()
+  }))
+}
 function pencere(html) { const k = document.createElement('div'); k.className = 'perde'; k.innerHTML = `<div class="pencere">${html}</div>`; k.onclick = (e) => { if (e.target === k) k.remove() }; document.body.appendChild(k); return k }
 // 29.11 render önizlemesi: kısa süreli imzalı link (yalnızca bu projenin post prod hesabı) → izleyici.js
 async function izleAc(pid) {
@@ -670,7 +693,7 @@ function baglantilar() {
   $('#mpKim').onchange = (e) => { sakla('pp-kim', e.target.value.trim()); nabiz() }
   const sesDegistir = () => { d.ses = !d.ses; sakla('pp-ses', d.ses ? '1' : '0'); if (d.ses) { ses('soru', true); tost('Ses açık: Animasal soru sorunca bu ses çalar. Mesajda ve teslim linkinde daha kısa sesler.') } else tost('Ses kapalı.'); ciz() }
   $('#mpSes').onclick = sesDegistir
-  if ($('#ppSes')) $('#ppSes').onclick = sesDegistir
+  if ($('#ppSes')) $('#ppSes').onclick = sesSecimi
   $('#mpAcKapa').onclick = () => { d.mpKapali = !d.mpKapali; if (!d.mpKapali) { d.okunmamis = 0; okunduBildir() } sakla('pp-mesaj-kapali', d.mpKapali ? '1' : '0'); ciz() }
   $('#mpMetin').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#mpForm').requestSubmit() } }
   $('#mpForm').onsubmit = async (e) => { e.preventDefault(); const v = $('#mpMetin').value.trim(); if (!v) return
@@ -1313,6 +1336,9 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-21-ses-secimi', tarih: '21.12', adimlar: () => [
+    { hedef: () => $('#ppSes'), metin: 'Yeni: uyarı sesini seçebilirsiniz: Kapalı / Hafif / Belirgin. Butona basıp her sesi dinleyebilirsiniz; Belirgin’de Animasal soru sorunca zil iki kez çalar.' },
+  ] },
   { id: '2026-12-21-oniz-onay', tarih: '21.12', adimlar: () => [
     { hedef: () => $('[data-oniz]') || $('[data-izle]'), metin: 'Yeni: önizlemesi açılan planı teslim dosyası gelmeden “Önizlemeden onayla” ile onaylayabilirsiniz (▶ önizleme penceresinde de). Plan “Onaylandı · önizlemeden” görünür; teslim dosyası gelince sorun görürseniz yine “Revize iste” diyebilirsiniz.' },
   ] },
