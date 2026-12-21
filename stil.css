@@ -326,3 +326,12 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 /* 19.12 son önizlemenin tarihi */
 .oniz-tarih{display:inline-block;margin:0 8px 0 -4px;font-size:11px;color:var(--soluk,#8a8a8a);vertical-align:middle;white-space:nowrap}
 .oniz-tarih.eski{color:var(--rev,#e06666);font-weight:600}
+
+/* 22.12 maskot (ahtapot) animasyonları */
+.maskot-giris { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; margin: 0 auto 14px; border-radius: 12px; object-fit: cover; background: #0d1018; }
+.maskot-tek { position: fixed; right: 18px; bottom: 18px; z-index: 900; width: 320px; max-width: calc(100vw - 36px); background: #171a21; border: 1px solid #3a4150; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.45); cursor: pointer; animation: maskotGel .35s ease-out; transition: opacity .4s, transform .4s; }
+.maskot-tek video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.maskot-tek div { padding: 8px 12px; font-size: 13px; color: #e8e9ee; }
+.maskot-tek.gidiyor { opacity: 0; transform: translateY(10px); }
+@keyframes maskotGel { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .maskot-tek { animation: none; } }

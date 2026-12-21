@@ -158,6 +158,34 @@ let gorulmemis = 0, sonOlay = ''
 function baslikGuncelle() { document.title = gorulmemis ? `(${gorulmemis}) ${sonOlay} · ${ANA_BASLIK}` : ANA_BASLIK }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { gorulmemis = 0; baslikGuncelle() } })
 
+// ---- maskot (22.12, Aytaç): giriş, yükleniyor, link alındı, hepsi onaylandı anlarında ahtapot animasyonu ----
+// Kapatılabilir: bu tarayıcıda (pp-maskot) ve proje bazında (Pipeline → Post prod satırı; Netflix projesinde varsayılan kapalı).
+// Tarayıcıda "hareketi azalt" açıksa hiç oynamaz. Videolar maskot/ klasöründe (sessiz, küçük).
+function maskotAcik() {
+  if (al('pp-maskot') === '0') return false
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
+  return d.sayfaAyar?.maskot !== false
+}
+const maskotVideo = (ad, sinif) => `<video class="${sinif}" src="maskot/${ad}.mp4" autoplay muted loop playsinline aria-hidden="true"></video>`
+// tek seferlik: sağ altta küçük kart, video bitince ya da tıklayınca kaybolur
+function maskotOyna(ad, yazi) {
+  if (!maskotAcik()) return
+  document.querySelector('.maskot-tek')?.remove()
+  const k = document.createElement('div')
+  k.className = 'maskot-tek'
+  k.title = 'Kapatmak için tıklayın'
+  k.innerHTML = `<video src="maskot/${ad}.mp4" autoplay muted playsinline aria-hidden="true"></video>${yazi ? `<div>${esc(yazi)}</div>` : ''}`
+  const kapat = () => { k.classList.add('gidiyor'); setTimeout(() => k.remove(), 400) }
+  k.onclick = kapat
+  k.querySelector('video').onended = kapat
+  k.querySelector('video').onerror = () => k.remove()
+  document.body.appendChild(k)
+}
+function yukleniyorGoster() {
+  if (!maskotAcik() || $('#kok').childElementCount) return
+  $('#kok').innerHTML = `<div class="kart giris">${maskotVideo('yukleniyor', 'maskot-giris')}<p class="gizli-not">Projeniz yükleniyor…</p></div>`
+}
+
 // ---- giriş ----
 async function basla() {
   const { data } = await sb.auth.getSession()
@@ -168,6 +196,7 @@ async function basla() {
   d.giris = g.data
   if (!g.data.projeler.length) return girisEkrani(`${esc(g.data.eposta)} hiçbir projeye ekli değil. Animasal'a haber verildi; eklendiğinizde bu sayfadan girebilirsiniz.`, true)
   if (!g.data.projeler.some((p) => p.id === d.pid)) d.pid = g.data.projeler[0].id
+  yukleniyorGoster()
   await pushHazirla()
   await yukle()
   // 28.11 (Supabase yükü): yenileme 3 çağrı (proje + teslimler + indirilenler); sekme arka plandayken yapılmaz,
@@ -189,7 +218,7 @@ function nabiz() {
   sb.rpc('musteri_nabiz', { p_pid: d.pid, p_kim: al('pp-kim') || null }).then(() => {}, () => {})
 }
 function girisEkrani(hata = '', cikis = false) {
-  $('#kok').innerHTML = `<div class="kart giris"><img src="logo.png" alt="Animasal"><h1>Animasal · Post prod</h1>
+  $('#kok').innerHTML = `<div class="kart giris">${maskotAcik() ? maskotVideo('giris', 'maskot-giris') : ''}<img src="logo.png" alt="Animasal"><h1>Animasal · Post prod</h1>
     <p class="gizli-not">Planlarınızı görmek, onay / revize vermek ve Animasal ile yazışmak için projeye eklenmiş Google hesabınızla girin.</p>
     ${hata ? `<div class="hata-kutu">${hata}</div>` : ''}
     <button class="btn ana" id="gGiris">Google ile giriş</button>${cikis ? '<button class="btn" id="cikis">Başka hesapla gir</button>' : ''}</div>`
@@ -249,6 +278,15 @@ async function yukle({ arka = false } = {}) {
     const planli = acik.filter((b) => (d.proje.planlar || []).some((p) => p.bolum === b.no))
     d.bolum = d.proje.bolumler.some((b) => b.no === hatir) ? hatir
       : (planli[planli.length - 1] || acik[acik.length - 1] || d.proje.bolumler[d.proje.bolumler.length - 1] || {}).no ?? null
+  }
+  // 22.12: bu bölümün bütün planları onaylanınca (bu oturumda olduysa) bir kez kutlama; bölüm başına bu tarayıcıda bir kez
+  {
+    const b = (d.proje.bolumler || []).find((x) => x.no === d.bolum)
+    const l = (d.proje.planlar || []).filter((p) => p.bolum === d.bolum && !p.tanitim && !p.anaPlan && p.durum !== 'ipt')
+    const hepsi = l.length > 0 && l.every((p) => grupDurum(p) === 'ok')
+    const anahtar = 'pp-kutlama-' + d.pid + '-' + d.bolum
+    if (hepsi && d.hepsiOnay === false && d.hepsiOnayBolum === d.bolum && !b?.teslimEdildi && al(anahtar) !== '1') { sakla(anahtar, '1'); maskotOyna('kutlama', `${b?.ad || 'Bölüm ' + d.bolum}: bütün planlar onaylandı. Emeğiniz için çok teşekkürler 🎉`) }
+    d.hepsiOnay = hepsi; d.hepsiOnayBolum = d.bolum
   }
   const yeniAnimasal = (d.proje.mesajlar || []).filter((m) => m.taraf === 'animasal' && m.id > d.sonMesaj)
   const ayniProje = eski && d.olayPid === d.pid
@@ -603,10 +641,12 @@ async function topluKarar(karar) {
 function sesSecimi() {
   const sec = () => (!d.ses ? 'kapali' : d.sesSet)
   const satir = (k, ad, acik) => `<div class="satir" style="align-items:center;gap:8px;margin:6px 0"><button class="btn${sec() === k ? ' ana' : ''}" data-sset="${k}" style="min-width:110px">${sec() === k ? '✓ ' : ''}${ad}</button><span class="gizli-not" style="flex:1">${acik}</span>${k === 'kapali' ? '' : `<button class="btn kucuk" data-dinle="${k}|mesaj">▶ Mesaj</button><button class="btn kucuk" data-dinle="${k}|soru">▶ Soru</button><button class="btn kucuk" data-dinle="${k}|teslim">▶ Teslim</button>`}</div>`
-  const k = pencere(`<h3>Uyarı sesi</h3><div class="gizli-not">Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince çalar. Seçim bu tarayıcıda saklanır. Tarayıcı, sayfaya bir kez tıklanmadan ses çaldırmaz; sekme uzun süre arkadaysa gecikebilir. Kesin haber için “Bildirimleri aç”.</div>
+  const k = pencere(`<h3>Ses ve animasyon</h3><h3 style="font-size:14px;margin:6px 0 0">Uyarı sesi</h3><div class="gizli-not">Animasal mesaj yazınca, bir plan için soru sorunca ve teslim linki gönderince çalar. Seçim bu tarayıcıda saklanır. Tarayıcı, sayfaya bir kez tıklanmadan ses çaldırmaz; sekme uzun süre arkadaysa gecikebilir. Kesin haber için “Bildirimleri aç”.</div>
     ${satir('kapali', 'Kapalı', 'Hiç ses çalmaz.')}${satir('hafif', 'Hafif', 'Kısa, yumuşak sesler.')}${satir('belirgin', 'Belirgin', 'Daha yüksek ve tekrarlı; soru sorulunca zil iki kez çalar.')}
+    <h3 style="margin-top:14px">Animasyonlar</h3><div class="satir" style="align-items:center;gap:8px;margin:6px 0"><button class="btn${al('pp-maskot') !== '0' ? ' ana' : ''}" data-mask="1" style="min-width:110px">${al('pp-maskot') !== '0' ? '✓ ' : ''}Açık</button><button class="btn${al('pp-maskot') === '0' ? ' ana' : ''}" data-mask="0" style="min-width:110px">${al('pp-maskot') === '0' ? '✓ ' : ''}Kapalı</button><span class="gizli-not" style="flex:1">Girişte, yüklenirken, link gönderince ve bütün planlar onaylanınca kısa, sessiz ahtapot animasyonu.</span></div>
     <div class="satir"><button class="btn" data-v>Kapat</button></div>`)
   k.querySelector('[data-v]').onclick = () => k.remove()
+  k.querySelectorAll('[data-mask]').forEach((x) => (x.onclick = () => { sakla('pp-maskot', x.dataset.mask); tost(x.dataset.mask === '1' ? 'Animasyonlar açık.' : 'Animasyonlar kapalı.'); k.remove(); ciz() }))
   k.querySelectorAll('[data-dinle]').forEach((x) => (x.onclick = () => { const [set, tur] = x.dataset.dinle.split('|'); ses(tur, true, set) }))
   k.querySelectorAll('[data-sset]').forEach((x) => (x.onclick = () => {
     const v = x.dataset.sset
@@ -707,7 +747,7 @@ function baglantilar() {
     // listede hemen "iletiliyor…" diye görünür; kutu boşalır (olmazsa yazı geri gelir)
     const y = { link: v, tanitim: d.gorunum === 'tanitim', bolum: d.bolum, pid: d.pid, zaman: new Date().toISOString() }
     d.yerelLinkler.push(y); $('#linkGir').value = ''; ciz()
-    if (await istek('link', { link: v, tanitim: y.tanitim })) tost("Link eklendi · Animasal'a iletiliyor")
+    if (await istek('link', { link: v, tanitim: y.tanitim })) { tost("Link eklendi · Animasal'a iletiliyor"); maskotOyna('link', 'Linkiniz bize ulaştı, planlar birazdan hazır 👍') }
     else { d.yerelLinkler = d.yerelLinkler.filter((x) => x !== y); ciz(); if ($('#linkGir')) $('#linkGir').value = v } }
   if ($('#refAc')) $('#refAc').onclick = () => { d.refAcik = true; d.refOnay = false; ciz(); setTimeout(() => $('#refLink')?.focus(), 0) }
   if ($('#refVazgec')) $('#refVazgec').onclick = () => { d.refAcik = false; d.refOnay = false; $('#refLink').value = ''; $('#refNot').value = ''; ciz() }
@@ -1336,6 +1376,9 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-22-maskot', tarih: '22.12', adimlar: () => [
+    { hedef: () => $('#ppSes'), metin: 'Yeni: Animasal ahtapotu! Link gönderince ve bölümün bütün planları onaylanınca kısa, sessiz bir animasyon oynar. İstemezseniz bu düğmeden “Animasyonlar: Kapalı” seçebilirsiniz.' },
+  ] },
   { id: '2026-12-21-ses-secimi', tarih: '21.12', adimlar: () => [
     { hedef: () => $('#ppSes'), metin: 'Yeni: uyarı sesini seçebilirsiniz: Kapalı / Hafif / Belirgin. Butona basıp her sesi dinleyebilirsiniz; Belirgin’de Animasal soru sorunca zil iki kez çalar.' },
   ] },
