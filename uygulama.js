@@ -181,6 +181,8 @@ function maskotOyna(ad, yazi) {
   k.querySelector('video').onerror = () => k.remove()
   document.body.appendChild(k)
 }
+// 22.12: revize yazılırken kutunun içinde, yazı alanının üstünde not alan ahtapot (döngü)
+const revizeMaskot = () => (maskotAcik() ? '<video class="maskot-kutu" src="maskot/revize.mp4" autoplay muted loop playsinline aria-hidden="true" onerror="this.remove()"></video>' : '')
 function yukleniyorGoster() {
   if (!maskotAcik() || $('#kok').childElementCount) return
   $('#kok').innerHTML = `<div class="kart giris">${maskotVideo('yukleniyor', 'maskot-giris')}<p class="gizli-not">Projeniz yükleniyor…</p></div>`
@@ -338,7 +340,7 @@ function yazilariKoy(s) {
 // Plan satırındaki revize / eksik not kutusu (açık kutu yeniden çizimde korunur)
 function notKutusu(pid, k, metin = '', odakla = true) {
   const yer = $('#not-' + pid); if (!yer) return
-  yer.innerHTML = `<div class="notkutu" data-p="${esc(pid)}" data-k="${esc(k)}"><textarea placeholder="${k === 'rev' ? 'Ne düzeltilecek?' : 'Ne eksik?'}"></textarea><div class="satir"><button class="btn">${k === 'rev' ? 'Revize gönder' : 'Eksik olarak bildir'}</button></div></div>`
+  yer.innerHTML = `<div class="notkutu" data-p="${esc(pid)}" data-k="${esc(k)}">${k === 'rev' ? revizeMaskot() : ''}<textarea placeholder="${k === 'rev' ? 'Ne düzeltilecek?' : 'Ne eksik?'}"></textarea><div class="satir"><button class="btn">${k === 'rev' ? 'Revize gönder' : 'Eksik olarak bildir'}</button></div></div>`
   const t = yer.querySelector('textarea'); t.value = metin
   if (odakla) t.focus()
   yer.querySelector('button').onclick = async () => {
@@ -621,7 +623,7 @@ async function topluKarar(karar) {
   const idler = [...d.secili]
   if (!idler.length) return
   const ad = { ok: 'Onayla', rev: 'Revize', eks: 'Eksik' }[karar]
-  const k = pencere(`<h3>${idler.length} plan · ${ad}</h3>${karar === 'ok' ? `<div>Seçilen <b>${idler.length} plan</b> ONAYLANDI olacak.</div>` : `<label>${karar === 'rev' ? 'Ne düzeltilecek? (bütün seçilenlere gider)' : 'Ne eksik? (bütün seçilenlere gider)'}<textarea id="topNot" rows="3"></textarea></label>`}
+  const k = pencere(`<h3>${idler.length} plan · ${ad}</h3>${karar === 'rev' ? revizeMaskot() : ''}${karar === 'ok' ? `<div>Seçilen <b>${idler.length} plan</b> ONAYLANDI olacak.</div>` : `<label>${karar === 'rev' ? 'Ne düzeltilecek? (bütün seçilenlere gider)' : 'Ne eksik? (bütün seçilenlere gider)'}<textarea id="topNot" rows="3"${karar === 'rev' ? ' data-revkutu' : ''}></textarea></label>`}
     <div class="satir"><button class="btn" data-v>Vazgeç</button><button class="btn ana" data-e>${idler.length} plana uygula</button></div>`)
   k.querySelector('[data-v]').onclick = () => k.remove()
   k.querySelector('[data-e]').onclick = async () => {

@@ -335,3 +335,4 @@ tr.taslak-satir.gonderildi td{background:#eef5ff;color:#24406b}
 .maskot-tek.gidiyor { opacity: 0; transform: translateY(10px); }
 @keyframes maskotGel { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .maskot-tek { animation: none; } }
+.maskot-kutu { display: block; width: 100%; max-width: 360px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #0d1018; margin-bottom: 6px; }
