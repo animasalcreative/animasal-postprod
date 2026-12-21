@@ -220,6 +220,7 @@ tr.yanip td{animation:yanip 1.6s ease}
 .soru-bar .soru-git{background:#fff;color:#c0392b;border:0;border-radius:6px;padding:3px 9px;font-weight:600;cursor:pointer}
 .soru-bar .gizli-not{color:#ffe1dc}
 /* 14.12: revize sayısı balonu, geçmiş (yalnızca okunur), açıklama yazma, tanışma formu */
+.rev-balon{border:0;}button.rev-balon{cursor:pointer}button.rev-balon:hover{filter:brightness(1.2)}
 .rev-balon{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--rev);color:#fff;font:700 11px/1 var(--f-govde,inherit);vertical-align:middle}
 .gecmis-btn,.brief-btn{display:block;margin-top:4px;background:none;border:0;padding:0;color:var(--soluk);font-size:12px;cursor:pointer;text-decoration:underline dotted}
 .gecmis-btn:hover,.brief-btn:hover{color:var(--yazi)}
