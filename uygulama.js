@@ -690,6 +690,7 @@ async function izleAc(pid) {
     return window.ppIzle({
       baslik: `${no} · ${p.aciklama || ''} · ham görüntü (plate)`,
       dosyalar,
+      ayarAnahtar: 'pp-916-' + d.pid,
       gonderEtiket: 'Çizimi gönder · bu kare',
       notIpucu: 'Nerede, ne yapılsın? Kısa not yazın; kareye çizerek gösterin',
       notZorunlu: 'Önce kısa bir not yazın (ör. "bu tabela silinecek")',
@@ -708,6 +709,7 @@ async function izleAc(pid) {
   window.ppIzle({
     baslik: `${no} · ${p.aciklama || ''} · önizleme ${onizlemeTarihi(pid)}${onizlemeEski(pid) ? ' · REVİZEDEN ÖNCEKİ (yeni hali henüz gelmedi)' : ''} (teslim dosyası değil, sıkıştırılmış kopya)`,
     dosyalar,
+    ayarAnahtar: 'pp-916-' + d.pid,
     onRevize: async (not, isaret) => { const r = await istek('karar', { karar: 'rev', not, isaret }, pid); if (r) tost('Revize gönderildi (kare ' + isaret.kare + ')'); return !!r },
     onOnay: kararAcik(p, s) || onizOnayAcik(p, s) ? async () => { const on = !kararAcik(p, s); const r = await istek('karar', { karar: 'ok', ...(on ? { onizleme: true } : {}) }, pid); if (r) tost(on ? 'Önizlemeden onaylandı' : 'Onaylandı'); return !!r } : null
   })
@@ -1396,6 +1398,9 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-22-dikey-alan', tarih: '22.12', adimlar: () => [
+    { hedef: () => $('[data-izle]') || $('[data-oniz]'), metin: 'Yeni: önizleme penceresinde “▯ 9:16 alanı” düğmesi. Yatay görüntünün ortasındaki dikey alanı gösterir, sağı ve solu perdeyle kapatır; perdenin koyuluğunu sürgüyle, alanın yerini ⇔ tutamağıyla ayarlayabilirsiniz. Yalnızca görünüm; videoya ve gönderdiklerinize bir şey eklenmez. Seçiminiz bu tarayıcıda proje başına hatırlanır.' },
+  ] },
   { id: '2026-12-22-maskot', tarih: '22.12', adimlar: () => [
     { hedef: () => $('#ppSes'), metin: 'Yeni: Animasal ahtapotu! Link gönderince ve bölümün bütün planları onaylanınca kısa, sessiz bir animasyon oynar. İstemezseniz bu düğmeden “Animasyonlar: Kapalı” seçebilirsiniz.' },
   ] },

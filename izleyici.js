@@ -20,11 +20,17 @@
     k.className = 'perde izle-perde'
     k.innerHTML = `<div class="izle-kutu" role="dialog" aria-label="${esc(o.baslik)}">
       <div class="izle-ust"><b>${esc(o.baslik)}</b>${o.dosyalar.length > 1 ? `<span class="izle-sec">${o.dosyalar.map((d, i) => `<button class="gbtn" data-d="${i}" aria-pressed="${i === 0}">${esc(d.ad.replace(/\.[^.]+$/, '').split('_').slice(-2).join('_'))}</button>`).join('')}</span>` : ''}<button class="btn" data-x>Kapat</button></div>
-      <div class="izle-sahne"><video playsinline preload="auto"></video><canvas></canvas><div class="izle-yuk">Yükleniyor…</div></div>
+      <div class="izle-sahne"><video playsinline preload="auto"></video><div class="izle-916" hidden><div class="izle-916-sol"></div><div class="izle-916-orta"><span class="izle-916-tut" title="Sürükleyip 9:16 alanını sağa / sola kaydırın">⇔</span></div><div class="izle-916-sag"></div></div><canvas></canvas><div class="izle-yuk">Yükleniyor…</div></div>
       <div class="izle-kontrol">
         <button class="btn" data-k="-1" title="Bir kare geri (←)">◀︎ kare</button><button class="btn ana" data-oy title="Oynat / durdur (Boşluk)">▶︎</button><button class="btn" data-k="1" title="Bir kare ileri (→)">kare ▶︎</button>
         <input type="range" class="izle-cubuk" min="0" max="0" value="0" aria-label="Kare">
         <span class="izle-tc mono">00:00:00:00</span><span class="izle-kare mono">kare 0</span>
+      </div>
+      <div class="izle-916-ayar" hidden>
+        <button class="gbtn" data-916 aria-pressed="false" title="Görüntünün ortasındaki dikey (9:16) alanı gösterir; sağ ve sol perdeyle kapanır">▯ 9:16 alanı</button>
+        <label class="izle-916-etiket">Perde <input type="range" class="izle-916-saydam" min="0" max="100" step="5" aria-label="Perdenin koyuluğu"> <span class="izle-916-yuzde mono"></span></label>
+        <button class="btn" data-916-orta title="Alanı yeniden ortaya al">Ortala</button>
+        <small class="gizli-not">Yalnızca görünüm: videoya, çizime ve gönderilenlere bir şey eklenmez. Alanı ⇔ tutamağıyla kaydırabilirsiniz.</small>
       </div>
       <div class="izle-cizim">
         <span>Kareye işaretle${navigator.maxTouchPoints > 0 ? ' <small style="opacity:.7">(parmakla: yarım saniye basılı tutup çizin; iki parmakla büyütün)</small>' : ''}:</span>${['kalem', 'ok', 'daire', 'kutu'].map((a) => `<button class="gbtn" data-a="${a}" aria-pressed="${a === 'kalem'}">${{ kalem: 'Kalem', ok: 'Ok', daire: 'Daire', kutu: 'Kutu' }[a]}</button>`).join('')}
@@ -49,7 +55,7 @@
       sekiller = []
       ciz()
     }
-    v.addEventListener('loadedmetadata', () => { $k('.izle-yuk').hidden = true; if (v.videoWidth && v.videoHeight) $k('.izle-sahne').style.setProperty('--oran', v.videoWidth / v.videoHeight); /* 14.12: dikey / kare video kendi oranında */ cubuk.max = kareSay() - 1; boyutla(); guncelle() })
+    v.addEventListener('loadedmetadata', () => { $k('.izle-yuk').hidden = true; if (v.videoWidth && v.videoHeight) $k('.izle-sahne').style.setProperty('--oran', v.videoWidth / v.videoHeight); /* 14.12: dikey / kare video kendi oranında */ cubuk.max = kareSay() - 1; perdeHazirla(); boyutla(); guncelle() })
     v.addEventListener('error', () => { $k('.izle-yuk').hidden = false; $k('.izle-yuk').textContent = 'Önizleme açılamadı (bağlantı süresi dolmuş olabilir). Pencereyi kapatıp yeniden “Önizleme”ye basın.' })
     v.addEventListener('timeupdate', guncelle)
     v.addEventListener('seeked', guncelle)
@@ -63,9 +69,50 @@
       c.width = s.width; c.height = s.height
       const vw = v.videoWidth || 16, vh = v.videoHeight || 9, o2 = Math.min(s.width / vw, s.height / vh)
       alan = { w: vw * o2, h: vh * o2, x: (s.width - vw * o2) / 2, y: (s.height - vh * o2) / 2 }
+      perdeCiz()
       ciz()
     }
     window.addEventListener('resize', boyutla)
+    // 22.12 (Aytaç, BİM dikey dizi): yatay görüntüde ortadaki 9:16 alanı; sağ ve sol ayarlanabilir koyulukta perdeyle kapanır.
+    // Açık / kapalı ve koyuluk bu tarayıcıda proje başına hatırlanır; kaydırma yalnızca bu pencerede (kaydedilmez).
+    const perdeAnahtar = o.ayarAnahtar || ''
+    const perdeOku = () => { try { return JSON.parse(localStorage.getItem(perdeAnahtar) || 'null') || {} } catch (e) { return {} } }
+    const perdeYaz = () => { if (!perdeAnahtar) return; try { localStorage.setItem(perdeAnahtar, JSON.stringify({ acik: perde.acik, saydam: perde.saydam })) } catch (e) {} }
+    const perde = { acik: false, saydam: 70, kayma: 0, ...perdeOku() }
+    perde.kayma = 0
+    function perdeHazirla() {
+      const yatay = v.videoWidth && v.videoHeight && v.videoWidth / v.videoHeight > 1.2
+      $k('.izle-916-ayar').hidden = !yatay
+      if (!yatay) { $k('.izle-916').hidden = true; return }
+      $k('[data-916]').setAttribute('aria-pressed', perde.acik)
+      $k('.izle-916-saydam').value = perde.saydam
+      $k('.izle-916-yuzde').textContent = perde.saydam + ' %'
+      $k('.izle-916-saydam').disabled = !perde.acik
+    }
+    function perdeCiz() {
+      const el = $k('.izle-916')
+      const yatay = v.videoWidth && v.videoHeight && v.videoWidth / v.videoHeight > 1.2
+      el.hidden = !(perde.acik && yatay)
+      if (el.hidden) return
+      const ow = Math.min(alan.w, alan.h * 9 / 16), bos = alan.w - ow
+      perde.kayma = Math.max(-bos / 2, Math.min(bos / 2, perde.kayma))
+      const sol = bos / 2 + perde.kayma
+      Object.assign(el.style, { left: alan.x + 'px', top: alan.y + 'px', width: alan.w + 'px', height: alan.h + 'px' })
+      const renk = 'rgba(0,0,0,' + (perde.saydam / 100) + ')'
+      Object.assign($k('.izle-916-sol').style, { width: sol + 'px', background: renk })
+      Object.assign($k('.izle-916-orta').style, { left: sol + 'px', width: ow + 'px' })
+      Object.assign($k('.izle-916-sag').style, { width: Math.max(0, bos - sol) + 'px', background: renk })
+    }
+    const tut = $k('.izle-916-tut')
+    tut.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation()
+      tut.setPointerCapture(e.pointerId)
+      const bas = e.clientX, ilk = perde.kayma
+      const tasi = (m) => { perde.kayma = ilk + (m.clientX - bas); perdeCiz() }
+      const birak = () => { tut.removeEventListener('pointermove', tasi); tut.removeEventListener('pointerup', birak); tut.removeEventListener('pointercancel', birak) }
+      tut.addEventListener('pointermove', tasi); tut.addEventListener('pointerup', birak); tut.addEventListener('pointercancel', birak)
+    })
+    $k('.izle-916-saydam').addEventListener('input', (e) => { perde.saydam = +e.target.value; $k('.izle-916-yuzde').textContent = perde.saydam + ' %'; perdeYaz(); perdeCiz() })
     function sekil(s) {
       const X = (q) => alan.x + q * alan.w, Y = (q) => alan.y + q * alan.h
       g.save(); g.strokeStyle = s.r; g.fillStyle = s.r; g.lineWidth = Math.max(2, alan.w / 300); g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 3
@@ -139,6 +186,8 @@
       if (!b) return
       if (b.dataset.k) { kareyeGit(kareOf() + +b.dataset.k); sekiller = []; ciz(); return }
       if (b.hasAttribute('data-oy')) { v.paused ? v.play() : v.pause(); return }
+      if (b.hasAttribute('data-916')) { perde.acik = !perde.acik; perdeYaz(); perdeHazirla(); perdeCiz(); return }
+      if (b.hasAttribute('data-916-orta')) { perde.kayma = 0; perdeCiz(); return }
       if (b.dataset.d != null) { dosya = +b.dataset.d; k.querySelectorAll('[data-d]').forEach((x) => x.setAttribute('aria-pressed', x === b)); yukle(); return }
       if (b.dataset.a) { arac = b.dataset.a; k.querySelectorAll('[data-a]').forEach((x) => x.setAttribute('aria-pressed', x === b)); return }
       if (b.dataset.r) { renk = b.dataset.r; k.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', x === b)); return }
