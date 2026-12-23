@@ -592,7 +592,7 @@ function ciz() {
       <div class="kart"><h2>Ortak kararlar</h2>${ortak.length ? ortak.map((i) => `<div class="istek"><b>${i.durum === 'ortak' ? "Animasal'ın cevabı bekleniyor" : 'Animasal karşı öneri yaptı'}</b><div>${esc(i.tur === 'acil' ? 'Acil isteği' : 'Teslim tarihi: ' + tarih(i.veri?.tarih))}</div>${i.durum === 'karsi' ? `<div>${esc(i.cevap?.metin || '')}</div><div class="satir"><button class="btn" data-ik="0" data-id="${i.id}">Kabul etmiyorum</button><button class="btn ana" data-ik="1" data-id="${i.id}">Kabul et</button></div>` : ''}</div>`).join('') : `<div class="gizli-not">Acil sınırı (${P.ayar.acilSinir}) üstü ve erken teslim tarihi Animasal'la birlikte kararlaştırılır.</div>`}</div>
       <div class="kart"><h2>${d.gorunum === 'tanitim' ? 'Tanıtım linkleri' : 'Bölüm linkleri'} <small class="vfx">VFX IN</small></h2><div class="gizli-not">WeTransfer linkini yapıştırın; planlar Animasal'da kendiliğinden oluşur.</div>
         <form class="linkgir" id="linkForm"><input id="linkGir" placeholder="https://we.tl/…" aria-label="WeTransfer linki"><button class="btn">Ekle</button></form>
-        ${yeniUstte(bekleyenLinkler(b, d.gorunum === 'tanitim'), (l) => l.zaman).map((l) => `<div class="link ${l.durum === 'red' ? 'link-red' : 'link-bekliyor'}"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.durum === 'red' ? `okunamadı${l.not ? ': ' + esc(l.not) : ''}` : "Animasal'a iletiliyor…"}</small></div>`).join('')}
+        ${yeniUstte(bekleyenLinkler(b, d.gorunum === 'tanitim'), (l) => l.zaman).map((l) => `<div class="link ${l.durum === 'red' ? 'link-red' : 'link-bekliyor'}"><code>${esc(l.link)}</code><small>${tarih(l.zaman)} · ${l.durum === 'red' ? `okunamadı${l.not ? ': ' + esc(l.not) : ''}` : "Animasal'a iletiliyor…"}</small>${l.durum !== 'red' && d.sayfaAyar?.briefYaz && d.gorunum !== 'tanitim' ? '<button class="btn kucuk" data-linkbrief="1" title="Bu linkteki planların açıklamalarını şimdi yazın; Animasal\'a iletilir.">✎ Açıklamaları yaz</button>' : ''}</div>`).join('')}
         ${(() => {
           const pl = [...((d.gorunum === 'tanitim' ? b.tanitimLinkleri : b.linkler) || [])].sort((x, y) => (Date.parse(x.zaman) || 0) - (Date.parse(y.zaman) || 0)).map((l, i) => ({ ...l, n: i + 1 }))
           return linkKutusu('in', pl.reverse().map((l) => ({ ...l, etiket: '#' + iki(l.n) })), (l) => `${l.dosya} dosya`, '')
@@ -720,6 +720,7 @@ function baglantilar() {
   document.querySelectorAll('[data-brief]').forEach((x) => { x.onclick = () => briefAc(x.dataset.brief, null, 'degistir') })
   document.querySelectorAll('[data-duzelt]').forEach((x) => { x.onclick = () => briefAc(x.dataset.duzelt, null, 'duzelt') })
   if ($('#planEkle')) $('#planEkle').onclick = () => planListesiAc()
+  document.querySelectorAll('[data-linkbrief]').forEach((x) => { x.onclick = () => planListesiAc() })
   if ($('#ppTur')) $('#ppTur').onclick = () => turBaslat()
   turKendiliginden()
   document.querySelectorAll('[data-tduzno]').forEach((x) => { x.onclick = () => planListesiAc(x.dataset.tduzno) })
@@ -1398,6 +1399,9 @@ function turAdimlari() {
 // kişi bu tarayıcıda görmediği yenilikleri bir kez görür (pp-yenilik-gordu-<e-posta>). Tam kullanım turunu hiç görmemiş kişiye
 // yenilikler ayrıca gösterilmez (tur zaten hepsini anlatır), tur bitince hepsi görülmüş sayılır.
 const YENILIKLER = [
+  { id: '2026-12-23-link-brief', tarih: '23.12', adimlar: () => [
+    { hedef: () => $('[data-linkbrief]') || $('#planEkle'), metin: 'Yeni: gönderdiğiniz link Animasal\'a iletilirken planların açıklamalarını hemen yazabilirsiniz: “✎ Açıklamaları yaz”.' },
+  ] },
   { id: '2026-12-22-dikey-alan', tarih: '22.12', adimlar: () => [
     { hedef: () => $('[data-izle]') || $('[data-oniz]'), metin: 'Yeni: önizleme penceresinde “▯ 9:16 alanı” düğmesi. Yatay görüntünün ortasındaki dikey alanı gösterir, sağı ve solu perdeyle kapatır; perdenin koyuluğunu sürgüyle, alanın yerini ⇔ tutamağıyla ayarlayabilirsiniz. Yalnızca görünüm; videoya ve gönderdiklerinize bir şey eklenmez. Seçiminiz bu tarayıcıda proje başına hatırlanır.' },
   ] },
